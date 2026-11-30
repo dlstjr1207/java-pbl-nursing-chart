@@ -53,6 +53,25 @@ public class HomeController {
         this.loginId = loginId;
     }
 
+    /** 미리 만들기 표시 문구 (D41) */
+    public static final String PREPARING_TEXT = "AI 환자 준비 중 (다 만들면 '내가 만든 AI 환자' 목록에 나타납니다)";
+    /** 미리 만든 환자로 시작할 때 안내 */
+    public static final String PREPARED_START = "미리 만들어 둔 AI 환자로 실습을 시작합니다.";
+    /** 최근 몇 명을 보고 상황 유형을 피하고 반복을 검사하는지 */
+    public static final int HISTORY_SIZE = 3;
+
+    /** 미리 만들기를 돌릴 곳 (기본은 백그라운드 스레드, 테스트에서는 바로 실행) */
+    private java.util.function.Consumer<Runnable> background = r -> {
+        Thread t = new Thread(r, "ai-prefetch");
+        t.setDaemon(true);
+        t.start();
+    };
+    /** 미리 만드는 중인 사용자 (없으면 null) */
+    private volatile String preparingFor;
+
+    /** 미리 만들기를 돌릴 곳을 정한다 (테스트용). */
+    public void setBackground(java.util.function.Consumer<Runnable> background) { this.background = background; }
+
     /** 만든 시각을 정한다 (테스트용). */
     public void setClock(java.util.function.Supplier<java.time.LocalDateTime> clock) { this.clock = clock; }
 
@@ -78,7 +97,72 @@ public class HomeController {
     /** 케이스를 만들며 몇 번째 시도인지 알린다 (화면의 "생성 중 (n/5)"). */
     public CaseGenerator.Result generateCase(java.util.function.IntConsumer onAttempt) {
         if (generator == null) throw new IllegalStateException(AI_DISABLED_REASON);
-        return generator.generate(onAttempt);
+        return generator.generate(onAttempt, history(loginId.get()));
+    }
+
+    /** 같은 사용자의 최근 AI 환자 (상황 유형 회피·반복 검사, D41). 저장소가 없으면 빈 기록. */
+    public CaseGenerator.History history(String id) {
+        if (store == null || id == null) return CaseGenerator.History.EMPTY;
+        try {
+            var recent = store.recent(id, HISTORY_SIZE);
+            return new CaseGenerator.History(
+                    recent.stream().map(app.storage.GeneratedCaseStore.Saved::situationId).filter(java.util.Objects::nonNull).toList(),
+                    recent.stream().map(app.storage.GeneratedCaseStore.Saved::patientCase).toList());
+        } catch (RuntimeException e) {
+            return CaseGenerator.History.EMPTY;
+        }
+    }
+
+    // ---- 미리 만들기 (D41): 로그인 뒤 AI가 켜져 있으면 1명을 백그라운드에서 만들어 목록에 넣는다 ----
+
+    /** 미리 만드는 중인지 */
+    public boolean preparing() {
+        String id = loginId.get();
+        return id != null && id.equals(preparingFor);
+    }
+
+    /** 아직 시작하지 않은 미리 만든 AI 환자가 있는지 */
+    public boolean hasPrepared() {
+        String id = loginId.get();
+        if (store == null || id == null) return false;
+        try {
+            return store.firstUnstarted(id).isPresent();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /**
+     * 미리 만들기를 시작한다. AI를 쓸 수 없거나, 로그인 전이거나, 이미 만드는 중이거나,
+     * 아직 시작하지 않은 AI 환자가 목록에 있으면 만들지 않는다(하루 호출 상한을 아낀다). 시작했으면 true.
+     * 다 만들면(성공·실패 모두) onDone을 부른다. 실패해 기본 케이스로 돌아간 결과는 저장하지 않는다.
+     */
+    public synchronized boolean startPrefetch(Runnable onDone) {
+        String id = loginId.get();
+        if (!aiGenerationAvailable() || store == null || id == null || preparingFor != null || hasPrepared()) return false;
+        preparingFor = id;
+        CaseGenerator.History h = history(id);
+        background.accept(() -> {
+            try {
+                CaseGenerator.Result r = generator.generate(n -> { }, h);
+                if (r.generated()) store.save(id, r.patientCase(), clock.get(), r.situationId(), false);
+            } catch (RuntimeException e) {
+                // 미리 만들기 실패는 화면에 알리지 않는다 (버튼으로 다시 만들 수 있음)
+            } finally {
+                preparingFor = null;
+                if (onDone != null) onDone.run();
+            }
+        });
+        return true;
+    }
+
+    /** 미리 만든 AI 환자로 실습을 시작한다. 없으면 오류 문구, 성공이면 null. */
+    public String startPrepared() {
+        String id = loginId.get();
+        if (store == null || id == null) return "로그인한 뒤 다시 여세요.";
+        var found = store.firstUnstarted(id);
+        if (found.isEmpty()) return "미리 만든 AI 환자가 없습니다.";
+        return startSaved(found.get().caseId());
     }
 
     /** 생성 진행 문구: "AI가 새 케이스를 만드는 중입니다 · 생성 중 (2/5)" */
@@ -93,7 +177,7 @@ public class HomeController {
         boolean saved = false;
         if (r.generated() && store != null) {
             try {
-                saved = store.save(loginId.get(), r.patientCase(), clock.get());
+                saved = store.save(loginId.get(), r.patientCase(), clock.get(), r.situationId(), true);
             } catch (RuntimeException e) {
                 saved = false; // 저장에 실패해도 실습은 시작한다
             }
@@ -121,7 +205,8 @@ public class HomeController {
     public static String savedLine(app.storage.GeneratedCaseStore.Saved s) {
         String when = s.createdAt() == null ? "-"
                 : s.createdAt().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
-        return s.patientName() + " · " + s.diagnosis() + " · " + s.caseId() + " · " + when + " 만듦";
+        return s.patientName() + " · " + s.diagnosis() + " · " + s.caseId() + " · " + when + " 만듦"
+                + (s.started() ? "" : " · 새 환자(미리 만듦)");
     }
 
     /** 목록에서 고른 AI 환자로 새 실습을 시작한다. 파일이 없으면 오류 문구, 성공이면 null. */
@@ -130,6 +215,7 @@ public class HomeController {
         if (store == null || id == null) return "로그인한 뒤 다시 여세요.";
         var found = store.find(id, caseId);
         if (found.isEmpty()) return "이 AI 환자 파일을 찾지 못했습니다: " + caseId;
+        store.markStarted(id, caseId); // 미리 만든 환자를 열면 시작한 것으로 (D41)
         state.startPractice(found.get().patientCase(), true);
         return null;
     }

@@ -29,7 +29,14 @@ final class GeneratedCaseJson {
         int start = text.indexOf('{');
         int end = text.lastIndexOf('}');
         if (start < 0 || end <= start) throw new IllegalArgumentException("응답에 JSON 객체가 없음");
-        JsonObject root = JsonParser.parseString(text.substring(start, end + 1)).getAsJsonObject();
+        String body = text.substring(start, end + 1);
+        JsonObject root;
+        try {
+            root = JsonParser.parseString(body).getAsJsonObject();
+        } catch (RuntimeException e) {
+            // 글 안 환자 말의 큰따옴표를 이스케이프하지 않은 응답은 따옴표만 고쳐 한 번 더 읽는다 (형식 문제, D41)
+            root = parseRepaired(text.substring(start));
+        }
         for (String f : TEXT_FIELDS) flattenField(root, f);
         if (root.has("objectives") && root.get("objectives").isJsonPrimitive()) {
             JsonArray a = new JsonArray();
@@ -48,7 +55,47 @@ final class GeneratedCaseJson {
                 }
             }
         }
-        return root;
+        // 글 칸의 LaTeX·마크다운 표시를 뗀다 (D41, 환자 말 인용은 그대로)
+        return app.ai.AiText.cleanJson(root).getAsJsonObject();
+    }
+
+    /**
+     * 형식만 틀린 응답을 고쳐 읽는다 (D41): 환자 말의 큰따옴표를 이스케이프하지 않았거나, 끝의 닫는 괄호가 빠진 경우.
+     * 내용은 바꾸지 않는다. 그래도 못 읽으면 원래 오류를 던진다.
+     */
+    static JsonObject parseRepaired(String fromBrace) {
+        String body = fromBrace.substring(0, fromBrace.lastIndexOf('}') + 1);
+        RuntimeException first = null;
+        for (String candidate : List.of(app.ai.AiClient.escapeInnerQuotes(body), closeBrackets(app.ai.AiClient.escapeInnerQuotes(body)),
+                closeBrackets(app.ai.AiClient.escapeInnerQuotes(fromBrace.trim())))) {
+            try {
+                return JsonParser.parseString(candidate).getAsJsonObject();
+            } catch (RuntimeException e) {
+                if (first == null) first = e;
+            }
+        }
+        throw first;
+    }
+
+    /** 문자열 밖에서 열린 채 끝난 { [ 를 순서대로 닫는다 (빠진 닫는 괄호 채우기). */
+    static String closeBrackets(String json) {
+        java.util.ArrayDeque<Character> open = new java.util.ArrayDeque<>();
+        boolean inString = false;
+        for (int i = 0; i < json.length(); i++) {
+            char ch = json.charAt(i);
+            if (inString) {
+                if (ch == '\\') i++;
+                else if (ch == '"') inString = false;
+                continue;
+            }
+            if (ch == '"') inString = true;
+            else if (ch == '{' || ch == '[') open.push(ch);
+            else if ((ch == '}' || ch == ']') && !open.isEmpty()) open.pop();
+        }
+        if (inString) return json;
+        StringBuilder sb = new StringBuilder(json);
+        while (!open.isEmpty()) sb.append(open.pop() == '{' ? '}' : ']');
+        return sb.toString();
     }
 
     /** 문자열 칸에 객체·배열이 오면 "키: 값" 줄로 펼친다. */

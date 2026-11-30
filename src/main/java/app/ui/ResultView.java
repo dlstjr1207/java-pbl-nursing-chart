@@ -261,7 +261,8 @@ public class ResultView {
         if (a == null) return null;
         try {
             if (a.generatedCaseJson() != null) {
-                return app.domain.DomainJson.fromJson(a.generatedCaseJson(), app.domain.PatientCase.class);
+                // 보일 때만 LaTeX·마크다운 표시를 뗀다 (D41, 저장된 원문은 그대로)
+                return app.ai.AiText.cleanCase(app.domain.DomainJson.fromJson(a.generatedCaseJson(), app.domain.PatientCase.class));
             }
             if (a.caseId() != null) return new app.cases.CaseLoader().load(a.caseId());
         } catch (RuntimeException e) {
@@ -292,10 +293,11 @@ public class ResultView {
         if (f == null || "NONE".equals(f.status())) return "AI 해설: 없음 (규칙 점검 결과만 표시)\n";
         if (!"SUCCESS".equals(f.status())) return "AI 해설: 불러오지 못했습니다. 점검 결과는 그대로입니다.\n";
         StringBuilder sb = new StringBuilder("AI 해설 (점수에 반영되지 않음)\n");
-        f.strengths().forEach(s -> sb.append("  + ").append(s).append('\n'));
-        f.improvements().forEach(s -> sb.append("  - ").append(s).append('\n'));
+        // 저장된 원문은 그대로 두고 보일 때만 LaTeX·마크다운 표시를 뗀다 (D41, 예전 기록도 같음)
+        f.strengths().forEach(s -> sb.append("  + ").append(app.ai.AiText.clean(s)).append('\n'));
+        f.improvements().forEach(s -> sb.append("  - ").append(app.ai.AiText.clean(s)).append('\n'));
         if (f.exampleRewrite() != null && !f.exampleRewrite().isBlank()) {
-            sb.append("  예시: ").append(f.exampleRewrite()).append('\n');
+            sb.append("  예시: ").append(app.ai.AiText.clean(f.exampleRewrite())).append('\n');
         }
         return sb.toString();
     }
