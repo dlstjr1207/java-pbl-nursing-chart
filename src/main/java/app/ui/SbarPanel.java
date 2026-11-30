@@ -110,7 +110,7 @@ public class SbarPanel extends JPanel implements Reloadable {
         JPanel p = new JPanel(new BorderLayout());
         p.setBorder(BorderFactory.createTitledBorder("R 권고 (시각·중재)"));
         rowList.setCellRenderer((l, v, i, sel, foc) ->
-                new JLabel((i + 1) + ". " + v.time() + "  " + v.intervention()));
+                new JLabel((i + 1) + ". " + v.time() + "  " + app.domain.SbarRecommendation.withoutLeadingTime(v.time(), v.intervention())));
         p.add(new JScrollPane(rowList), BorderLayout.CENTER);
         JPanel input = new JPanel(new FlowLayout(FlowLayout.LEFT));
         input.add(new JLabel("시각(HH:mm)"));

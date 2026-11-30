@@ -195,19 +195,19 @@ public final class DemoSession {
             JComboBox<String> level = (JComboBox<String>) get(p, "consciousnessBox");
             level.setSelectedItem("명료(alert)");
             if ("PC01".equals(label)) {
-                ((JTextField) get(p, "appearanceField")).setText("데이룸 창가 쪽을 왔다 갔다 서성거림, 손톱을 물어뜯음");
-                ((JTextField) get(p, "thoughtField")).setText("\"누가 나를 감시하는 것 같아요… 계속 봐요\"라고 말함");
-                ((JTextField) get(p, "moodField")).setText("재평가 때 \"이제… 좀 괜찮아요\"라고 말함");
+                ((javax.swing.text.JTextComponent) get(p, "appearanceField")).setText("데이룸 창가 쪽을 왔다 갔다 서성거림, 손톱을 물어뜯음");
+                ((javax.swing.text.JTextComponent) get(p, "thoughtField")).setText("\"누가 나를 감시하는 것 같아요… 계속 봐요\"라고 말함");
+                ((javax.swing.text.JTextComponent) get(p, "moodField")).setText("재평가 때 \"이제… 좀 괜찮아요\"라고 말함");
             } else {
                 // AI 환자: 메모의 관찰을 맞는 칸에 옮긴다. 외모·행동 = 사건 관찰 메모,
                 // 환자 말 = 들리거나 보인다는 말이면 지각(환청·환시), 아니면 사고 내용, 기분·정동 = 재평가 메모 중 불안·차분 문장
-                ((JTextField) get(p, "appearanceField")).setText(memo(c, "EVENT"));
+                ((javax.swing.text.JTextComponent) get(p, "appearanceField")).setText(memo(c, "EVENT"));
                 String speech = memo(c, "SPEECH");
                 boolean perceptual = speech.matches(".*(들려|들린|소리|보여|보인|목소리).*");
                 ((JTextField) get(p, perceptual ? "perceptionField" : "thoughtField")).setText(speech);
                 String mood = java.util.Arrays.stream(memo(c, "REASSESS").split("(?<=[.])\\s*"))
                         .filter(x -> x.matches(".*(불안|차분|안정|초조|편안|괜찮).*")).findFirst().orElse("");
-                ((JTextField) get(p, "moodField")).setText(mood.strip());
+                ((javax.swing.text.JTextComponent) get(p, "moodField")).setText(mood.strip());
             }
             button(p, "정신상태 평가 저장").doClick();
         });

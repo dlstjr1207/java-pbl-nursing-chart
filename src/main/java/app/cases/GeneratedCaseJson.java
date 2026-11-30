@@ -42,6 +42,11 @@ final class GeneratedCaseJson {
             for (String f : List.of("observation", "medication", "sbar")) flattenField(m, f);
             if (m.get("observationRecord") instanceof JsonObject o) upperValue(o, "shift");
             if (m.get("medicationRecord") instanceof JsonObject r) upperValue(r, "result");
+            if (m.get("sbarReport") instanceof JsonObject sb && sb.get("recommendations") instanceof JsonArray recs) {
+                for (JsonElement x : recs) {
+                    if (x instanceof JsonObject row) dropRepeatedTime(row);
+                }
+            }
         }
         return root;
     }
@@ -65,6 +70,15 @@ final class GeneratedCaseJson {
             }
         }
         return String.join("\n", parts);
+    }
+
+    /**
+     * R 행 중재 글 맨 앞의 시각이 time과 같으면 뗀다 (D40). "18:30" + "18:30 탄산리튬 투약 확인" → "탄산리튬 투약 확인".
+     * 시각이 다르면 내용이므로 그대로 둔다.
+     */
+    static void dropRepeatedTime(JsonObject row) {
+        if (!(row.get("time") instanceof JsonPrimitive t) || !(row.get("intervention") instanceof JsonPrimitive i) || !i.isString()) return;
+        row.addProperty("intervention", app.domain.SbarRecommendation.withoutLeadingTime(t.getAsString(), i.getAsString()));
     }
 
     /** 배열 안 객체들의 구분값을 대문자로. */

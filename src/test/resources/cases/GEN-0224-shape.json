@@ -1,0 +1,279 @@
+{
+ "id": "GEN-20261127-0224",
+ "title": "병실 내 불안 증상 및 PRN 투약",
+ "difficulty": "기본",
+ "objectives": [
+  "환자의 급성 불안 증상을 관찰하고 적절한 간호 중재를 수행한다.",
+  "PRN 약물 투여 후 반응을 재평가하고 SBAR를 통해 정확히 인계한다."
+ ],
+ "reviewStatus": "AI_GENERATED",
+ "source": "AI_GENERATED",
+ "patient": {
+  "name": "임서진",
+  "age": 21,
+  "sex": "F",
+  "patientNo": "SIM-G02",
+  "room": "708호",
+  "diagnosis": "조현정동장애",
+  "admissionType": "동의입원",
+  "admissionDate": "2026-03-31",
+  "hospitalDay": 7
+ },
+ "adr": {
+  "allergies": [
+   "없음"
+  ],
+  "adverseReactions": []
+ },
+ "orders": [
+  {
+   "orderId": "G-REG1",
+   "type": "REGULAR",
+   "drugName": "아리피프라졸",
+   "dose": "15",
+   "unit": "mg",
+   "route": "PO",
+   "frequency": "1일 1회",
+   "scheduleTimes": [
+    "09:00"
+   ]
+  },
+  {
+   "orderId": "G-REG2",
+   "type": "REGULAR",
+   "drugName": "탄산리튬",
+   "dose": "300",
+   "unit": "mg",
+   "route": "PO",
+   "frequency": "1일 3회",
+   "scheduleTimes": [
+    "08:30",
+    "12:30",
+    "18:30"
+   ]
+  },
+  {
+   "orderId": "G-PRN1",
+   "type": "PRN",
+   "drugName": "로라제팜",
+   "dose": "1",
+   "unit": "mg",
+   "route": "PO",
+   "frequency": "필요 시",
+   "scheduleTimes": [],
+   "prnIndication": "불안·초조 시"
+  }
+ ],
+ "regimenHistory": [],
+ "lithiumLevel": [],
+ "vitals": [
+  {
+   "measurementId": "V1",
+   "time": "14:00",
+   "systolic": 125,
+   "diastolic": 82,
+   "pulse": 88,
+   "respiration": 18,
+   "temperature": 36.6,
+   "spo2": 98
+  },
+  {
+   "measurementId": "V2",
+   "time": "15:00",
+   "systolic": 130,
+   "diastolic": 85,
+   "pulse": 78,
+   "respiration": 16,
+   "temperature": 36.5,
+   "spo2": 99
+  }
+ ],
+ "observationLog": [
+  {
+   "time": "14:27",
+   "shift": "EVENING",
+   "tags": [
+    "불안"
+   ],
+   "narrative": "708호 병실에서 환자 안절부절못하는 모습 관찰됨."
+  },
+  {
+   "time": "15:10",
+   "shift": "EVENING",
+   "tags": [
+    "안정"
+   ],
+   "narrative": "PRN 투약 후 환자 표정 밝아지고 차분해짐."
+  }
+ ],
+ "safetyRounds": [],
+ "briefing": "14:27경 708호 병실에서 환자가 안절부절못하는 모습이 관찰되었고, 이어서 환자가 \"어떡해... 어떡해... 너무 무서워요... 무서워, 무서워...\"라고 말하며 손톱을 물어뜯음. 1:1로 조용한 곳에서 대화하며 안정을 도왔으나 증상이 지속되어 14:40에 로라제팜 1mg PO를 투여함. 15:10(투여 30분 후) 불안 정도를 재평가함. 아래 메모에서 필요한 사실만 골라 (1) 사건의 관찰 기록 1건 (2) PRN 투약 기록 1건 (3) 근무 끝 SBAR 인계를 작성하시오.",
+ "answerKey": {
+  "observationElements": [
+   "장소=병실",
+   "행동=손톱|물어뜯음",
+   "발언 인용=무서워",
+   "간호=1:1|조용한 곳",
+   "투약=로라제팜|Lorazepam&1mg|1 mg&PO|경구",
+   "재평가=30분|재평가"
+  ],
+  "medicationElements": [
+   "약명=Lorazepam|로라제팜",
+   "용량=1",
+   "단위=mg",
+   "경로=PO|경구",
+   "시각=14:40"
+  ],
+  "sbarElements": {
+   "situation": [
+    "불안 사건=무서워",
+    "PRN 투여=로라제팜|Lorazepam"
+   ],
+   "background": [
+    "진단=조현정동장애",
+    "입원 N일=7일",
+    "현재 처방=아리피프라졸|Aripiprazole"
+   ],
+   "assessment": [
+    "재평가 결과=VAS 8에서 2로|8에서 2로|8→2",
+    "차분해짐=차분"
+   ],
+   "recommendation": [
+    "18:30 정규 투약=18:30&탄산리튬|Lithium carbonate",
+    "다음 근무 관찰=관찰"
+   ]
+  }
+ },
+ "modelAnswer": {
+  "observation": "708호 병실에서 환자가 손톱을 물어뜯으며 \"무서워\"라고 말하며 불안해하였고, 1:1로 조용한 곳에서 대화하며 안정을 도운 후 로라제팜 1mg PO를 투여하였으며 15:10(투여 30분 후) 불안 정도를 재평가하였다.",
+  "medication": "14:40에 불안 증상 완화를 위해 로라제팜 1mg을 PO로 투여하였다.",
+  "sbar": "S: 환자가 \"무서워\"라고 말하며 불안 증상을 보임. PRN 로라제팜 투여함.\nB: 21세 여성, 조현정동장애로 입원 7일째. 현재 처방 아리피프라졸 15mg PO 1일 1회, 탄산리튬 300mg PO 1일 3회.\nA: PRN 투약 후 재평가 결과 VAS 8에서 2로 감소하였으며 환자 차분해짐.\nR: 18:30 탄산리튬 투약 확인 및 환자 상태 관찰.",
+  "observationRecord": {
+   "time": "14:35",
+   "shift": "EVENING",
+   "tags": [
+    "불안 급증",
+    "PRN 투여"
+   ],
+   "narrative": "708호 병실에서 환자가 \"무서워... 무서워...\"라고 말하며 손톱을 물어뜯는 행동을 보여 1:1로 조용한 곳에서 대화하며 안정을 도왔음. 불안 지속되어 로라제팜 1mg PO 14:40에 투여하였고 15:10(투여 30분 후) 재평가 예정임.",
+   "intervention": "1:1로 조용한 곳에서 대화하며 안정을 도움"
+  },
+  "medicationRecord": {
+   "orderId": "G-PRN1",
+   "drugName": "Lorazepam",
+   "dose": "1",
+   "unit": "mg",
+   "route": "PO",
+   "administeredTime": "14:40",
+   "result": "GIVEN",
+   "reason": "불안 및 손톱 물어뜯는 행동",
+   "orderBasis": "PRN 처방(불안·초조 시)",
+   "oralCheck": true,
+   "reassessmentPlan": "15:10 재평가"
+  },
+  "sbarReport": {
+   "situation": "환자가 무서워하며 불안 증상을 보이고 PRN 로라제팜 투여하였습니다.",
+   "background": "21세 여성, 조현정동장애로 입원 7일째입니다. 현재 처방은 아리피프라졸 15mg PO 1일 1회, 탄산리튬 300mg PO 1일 3회입니다.",
+   "assessment": "투약 후 VAS 8에서 2로 감소하였고 환자 차분해진 상태입니다.",
+   "recommendations": [
+    {
+     "time": "18:30",
+     "intervention": "18:30 탄산리튬 투약 확인 바랍니다."
+    },
+    {
+     "time": "23:30",
+     "intervention": "환자 상태 지속적인 관찰 바랍니다."
+    }
+   ]
+  }
+ },
+ "rawNotes": [
+  {
+   "time": "15:10",
+   "text": "15:10 투약 30분 후 재평가. VAS 8에서 2로 감소함. 차분해짐.",
+   "irrelevant": false,
+   "cues": [],
+   "kind": "REASSESS"
+  },
+  {
+   "time": "15:40",
+   "text": "병동 비품 정리함. 소독솜 보충.",
+   "irrelevant": true,
+   "cues": [
+    "비품",
+    "소독솜"
+   ],
+   "kind": "IRRELEVANT"
+  },
+  {
+   "time": "14:27",
+   "text": "708호 병실. 환자 손톱을 물어뜯으며 안절부절못함.",
+   "irrelevant": false,
+   "cues": [],
+   "kind": "EVENT"
+  },
+  {
+   "time": "14:40",
+   "text": "불안 지속되어 로라제팜 1mg PO 투여함. 구강 확인 완료.",
+   "irrelevant": false,
+   "cues": [],
+   "kind": "PRN"
+  },
+  {
+   "time": "14:30",
+   "text": "환자 말: \"어떡해... 어떡해... 너무 무서워요... 무서워, 무서워...\"",
+   "irrelevant": false,
+   "cues": [],
+   "kind": "SPEECH"
+  },
+  {
+   "time": "14:32",
+   "text": "1:1로 조용한 곳에서 대화하며 안정을 도움. 환자 \"무서워... 무서워...\" 반복함.",
+   "irrelevant": false,
+   "cues": [],
+   "kind": "INTERVENTION"
+  },
+  {
+   "time": "15:00",
+   "text": "15:00 혈압 130/85, 맥박 78, 호흡 16, 체온 36.5, SpO2 99%",
+   "irrelevant": false,
+   "cues": [],
+   "kind": "VITALS"
+  },
+  {
+   "time": "15:20",
+   "text": "보호자 전화 옴. 면회 시간 문의함.",
+   "irrelevant": true,
+   "cues": [
+    "보호자",
+    "면회"
+   ],
+   "kind": "IRRELEVANT"
+  },
+  {
+   "time": "15:25",
+   "text": "다른 환자 혈당 측정 지원 나감.",
+   "irrelevant": true,
+   "cues": [
+    "혈당",
+    "지원"
+   ],
+   "kind": "IRRELEVANT"
+  },
+  {
+   "time": "14:10",
+   "text": "인계. 임서진 환자, 조현정동장애, 입원 7일째. 현재 처방 아리피프라졸 15mg PO 1일 1회, 탄산리튬 300mg PO 1일 3회.",
+   "irrelevant": false,
+   "cues": [],
+   "kind": "HANDOFF"
+  },
+  {
+   "time": "15:15",
+   "text": "다음 근무 전달: 18:30 리튬 투약 확인 및 환자 상태 관찰 필요.",
+   "irrelevant": false,
+   "cues": [],
+   "kind": "NEXT_SHIFT"
+  }
+ ],
+ "task": "2026-04-06 Evening 근무(15:00~23:30). 아래 메모에서 필요한 사실만 골라 (1) 사건의 관찰 기록 1건 (2) PRN 투약 기록 1건 (3) 근무 끝 SBAR 인계를 작성"
+}

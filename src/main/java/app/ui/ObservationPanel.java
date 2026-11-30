@@ -51,13 +51,25 @@ public class ObservationPanel extends JPanel implements Reloadable {
     private final Map<Metric, JTextField> vitalFields = new EnumMap<>(Metric.class);
     private final JLabel errorLabel = new JLabel(" ");
 
-    /** 정신상태 평가(MSE, D38): 의식 수준 5단계와 짧은 글칸 5개 */
+    /** 정신상태 평가(MSE, D38): 의식 수준 5단계와 글칸 5개. 긴 글도 다 보이게 여러 줄 칸(줄바꿈)으로 둔다 (D40) */
     private final JComboBox<String> consciousnessBox = new JComboBox<>();
-    private final JTextField appearanceField = new JTextField(18);
-    private final JTextField moodField = new JTextField(18);
-    private final JTextField thoughtField = new JTextField(18);
-    private final JTextField perceptionField = new JTextField(18);
-    private final JTextField orientationField = new JTextField(18);
+    private final javax.swing.JTextArea appearanceField = mseArea();
+    private final javax.swing.JTextArea moodField = mseArea();
+    private final javax.swing.JTextArea thoughtField = mseArea();
+    private final javax.swing.JTextArea perceptionField = mseArea();
+    private final javax.swing.JTextArea orientationField = mseArea();
+
+    /** 정신상태 평가 글칸: 3줄, 낱말 단위 줄바꿈. Tab은 다음 칸으로 간다 */
+    private static javax.swing.JTextArea mseArea() {
+        javax.swing.JTextArea a = new javax.swing.JTextArea(3, 24);
+        a.setLineWrap(true);
+        a.setWrapStyleWord(true);
+        a.setFocusTraversalKeys(java.awt.KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS, null);
+        a.setFocusTraversalKeys(java.awt.KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS, null);
+        a.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.LINE),
+                BorderFactory.createEmptyBorder(4, 6, 4, 6)));
+        return a;
+    }
     private final JLabel mseLabel = new JLabel(" ");
     private JButton mseSave;
     /** 고르지 않음 */
@@ -122,7 +134,7 @@ public class ObservationPanel extends JPanel implements Reloadable {
 
     /** 정신상태 평가 입력 (D38). 점수에는 넣지 않고, 적지 않으면 결과에 피드백이 나온다. */
     private JPanel buildMentalStatus() {
-        JPanel p = new JPanel(new GridLayout(0, 1, 2, 2));
+        JPanel p = new JPanel(new BorderLayout(6, 6));
         p.setBorder(BorderFactory.createTitledBorder("정신상태 평가 (MSE · 배점 없음)"));
         consciousnessBox.addItem(NOT_CHOSEN);
         app.domain.MentalStatus.CONSCIOUSNESS.forEach(consciousnessBox::addItem);
@@ -130,28 +142,30 @@ public class ObservationPanel extends JPanel implements Reloadable {
         JPanel r1 = new JPanel(new FlowLayout(FlowLayout.LEFT));
         r1.add(new JLabel("의식 수준"));
         r1.add(consciousnessBox);
-        r1.add(new JLabel("외모·행동"));
-        r1.add(appearanceField);
-        r1.add(new JLabel("기분·정동"));
-        r1.add(moodField);
-        p.add(r1);
+        p.add(r1, BorderLayout.NORTH);
+        // 글칸은 두 줄 격자로: 칸마다 이름(위)과 여러 줄 입력(아래)
+        JPanel grid = new JPanel(new GridLayout(0, 2, 10, 8));
+        String[] names = {"외모·행동", "기분·정동", "사고 내용", "지각(환청·환시)", "지남력"};
+        javax.swing.JTextArea[] f = mseFields();
+        for (int i = 0; i < f.length; i++) {
+            JPanel cell = new JPanel(new BorderLayout(0, 2));
+            cell.setOpaque(false);
+            cell.add(new JLabel(names[i]), BorderLayout.NORTH);
+            cell.add(f[i], BorderLayout.CENTER);
+            grid.add(cell);
+        }
+        p.add(grid, BorderLayout.CENTER);
         JPanel r2 = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        r2.add(new JLabel("사고 내용"));
-        r2.add(thoughtField);
-        r2.add(new JLabel("지각(환청·환시)"));
-        r2.add(perceptionField);
-        r2.add(new JLabel("지남력"));
-        r2.add(orientationField);
         mseSave = new JButton("정신상태 평가 저장");
         mseSave.addActionListener(e -> saveMentalStatus());
         r2.add(mseSave);
         r2.add(mseLabel);
-        p.add(r2);
+        p.add(r2, BorderLayout.SOUTH);
         return p;
     }
 
-    private JTextField[] mseFields() {
-        return new JTextField[] {appearanceField, moodField, thoughtField, perceptionField, orientationField};
+    private javax.swing.JTextArea[] mseFields() {
+        return new javax.swing.JTextArea[] {appearanceField, moodField, thoughtField, perceptionField, orientationField};
     }
 
     private void saveMentalStatus() {
@@ -167,10 +181,11 @@ public class ObservationPanel extends JPanel implements Reloadable {
         app.domain.MentalStatus m = state.mentalStatus();
         consciousnessBox.setSelectedItem(m == null || m.consciousness() == null ? NOT_CHOSEN : m.consciousness());
         List<String> v = m == null ? null : m.values();
-        JTextField[] f = mseFields();
+        javax.swing.JTextArea[] f = mseFields();
         for (int i = 0; i < f.length; i++) {
             f[i].setText(v == null || v.get(i + 1) == null ? "" : v.get(i + 1));
             f[i].setEditable(!state.isReviewing());
+            f[i].setCaretPosition(0);
         }
         consciousnessBox.setEnabled(!state.isReviewing());
         if (mseSave != null) mseSave.setVisible(!state.isReviewing());

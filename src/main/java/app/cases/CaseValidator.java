@@ -163,6 +163,7 @@ public class CaseValidator {
         checkUnlabeledNotes(p, c);
         checkRawSpeech(p, rel);
         checkIrrelevantInShift(p, c);
+        checkShiftWindow(p, c);
         checkMealTimes(p, c);
         checkFlow(p, c);
         checkModelAgainstNotes(p, c);
@@ -418,6 +419,115 @@ public class CaseValidator {
                 p.add("rawNotes[" + i + "](" + n.time() + ") 관련 없는 메모의 시각이 근무(" + shiftText(shifts)
                         + ") 시간 밖임");
             }
+        }
+    }
+
+    /** task 글의 근무 이름 (Day/Evening/Night, 낮·저녁·밤 근무도 읽는다). 없으면 null. */
+    static app.domain.Shift taskShift(String task) {
+        if (task == null) return null;
+        var m = java.util.regex.Pattern.compile("(?i)\\b(day|evening|night)\\b|(낮|저녁|밤)\\s*근무").matcher(task);
+        if (!m.find()) return null;
+        String w = m.group(1) != null ? m.group(1).toLowerCase(java.util.Locale.ROOT) : m.group(2);
+        return switch (w) {
+            case "day", "낮" -> app.domain.Shift.DAY;
+            case "evening", "저녁" -> app.domain.Shift.EVENING;
+            default -> app.domain.Shift.NIGHT;
+        };
+    }
+
+    /** 근무 이름과 시간: "Evening 근무(15:00~23:30)" */
+    static String shiftLabel(app.domain.Shift s) {
+        int[] w = SHIFT_HOURS.get(s);
+        String name = switch (s) { case DAY -> "Day"; case EVENING -> "Evening"; case NIGHT -> "Night"; };
+        return name + " 근무(" + String.format("%02d:%02d~%02d:%02d", w[0] / 60, w[0] % 60, w[1] / 60, w[1] % 60) + ")";
+    }
+
+    /** 근무 시작부터 잰 분 (Night는 자정을 넘으므로 시작 전 시각에 하루를 더한다) */
+    private static int sinceStart(app.domain.Shift s, String hhmm) {
+        int m = minutes(hhmm) - SHIFT_HOURS.get(s)[0];
+        return m < 0 ? m + 24 * 60 : m;
+    }
+
+    /** 근무 길이(분) */
+    private static int shiftLength(app.domain.Shift s) {
+        int[] w = SHIFT_HOURS.get(s);
+        return w[0] <= w[1] ? w[1] - w[0] : w[1] + 24 * 60 - w[0];
+    }
+
+    private static final java.util.regex.Pattern ANY_TIME = java.util.regex.Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d");
+
+    /**
+     * 사건이 근무 시간 안인지 (D40). task 글의 근무 이름을 기준으로
+     * (a) 모범 관찰 기록의 shift가 그 근무와 같아야 하고, (b) 관련 있는 메모 전부·관찰 로그·모범 관찰 시각·PRN 투약 시각·
+     * 재평가 시각이 그 근무 시간(SHIFT_HOURS, Night는 자정을 넘음) 안이어야 한다.
+     * (c) SBAR R 행은 다음 근무에 할 일이므로 근무 끝 이후 시각이거나, 근무 안이면 PRN 투약 뒤에 남은 정규 투약 시각이어야 한다.
+     * 거부 문구에 고치는 법을 붙인다. 시연 AI 환자 GEN-20261127-0224(Evening인데 사건이 14:27~14:40)가 계기.
+     */
+    private static void checkShiftWindow(List<String> p, PatientCase c) {
+        app.domain.Shift shift = taskShift(c.task());
+        if (shift == null) {
+            p.add("task(과제 안내)에 근무 이름(Day/Evening/Night)이 없음 — 고치는 법: task를 '날짜 Evening 근무(15:00~23:30). …'처럼 쓰기");
+            return;
+        }
+        String label = shiftLabel(shift);
+        int[] w = SHIFT_HOURS.get(shift);
+        String range = String.format("%02d:%02d~%02d:%02d", w[0] / 60, w[0] % 60, w[1] / 60, w[1] % 60);
+        String fix = " — 고치는 법: " + label.substring(0, label.indexOf(' ')) + " 근무면 사건·메모 시각을 " + range + " 안으로";
+        var model = c.modelAnswer();
+        var obs = model == null ? null : model.observationRecord();
+        if (obs != null && obs.shift() != null && obs.shift() != shift) {
+            p.add("모범 관찰 기록의 근무(" + obs.shift() + ")가 task의 근무(" + label + ")와 다름 — 고치는 법: observationRecord.shift를 "
+                    + shift + "로");
+        }
+        List<String> out = new ArrayList<>();
+        for (var n : c.rawNotes()) {
+            if (n == null || n.irrelevant() || n.time() == null || !n.time().matches(TIME)) continue;
+            if (!inShift(shift, n.time())) {
+                String kind = n.kind() == null ? null : app.domain.RawNote.KIND_NAMES.get(n.kind());
+                out.add("메모 " + n.time() + (kind == null ? "" : "(" + kind + ")"));
+            }
+        }
+        for (var o : c.observationLog()) {
+            if (o != null && o.time() != null && o.time().matches(TIME) && o.shift() == shift && !inShift(shift, o.time())) {
+                out.add("관찰 로그 " + o.time());
+            }
+        }
+        if (obs != null && obs.time() != null && obs.time().matches(TIME) && !inShift(shift, obs.time())) {
+            out.add("모범 관찰 시각 " + obs.time());
+        }
+        var med = model == null ? null : model.medicationRecord();
+        String prnTime = med == null ? null : med.administeredTime();
+        if (prnTime != null && prnTime.matches(TIME) && !inShift(shift, prnTime)) out.add("PRN 투약 시각 " + prnTime);
+        if (med != null && med.reassessmentPlan() != null) {
+            var m = ANY_TIME.matcher(med.reassessmentPlan());
+            while (m.find()) if (!inShift(shift, m.group())) out.add("재평가 시각 " + m.group());
+        }
+        if (!out.isEmpty()) {
+            p.add("근무 시간 밖 사건: task는 " + label + "인데 " + String.join(", ", out) + "이(가) 근무 시간 밖" + fix);
+        }
+        checkRecommendationTimes(p, c, shift, label, prnTime);
+    }
+
+    /**
+     * SBAR R 행 시각 (D40): 다음 근무에 할 일이라 근무 끝 이후면 통과. 근무 안이면 PRN 투약 뒤에 남은 정규 투약 시각
+     * (정규 처방 scheduleTimes)일 때만 통과. 그 밖(근무 중 이미 지난 시각, 근무 중 관찰 시각)은 거부한다.
+     */
+    private static void checkRecommendationTimes(List<String> p, PatientCase c, app.domain.Shift shift, String label, String prnTime) {
+        var model = c.modelAnswer();
+        if (model == null || model.sbarReport() == null) return;
+        java.util.Set<String> regular = new java.util.HashSet<>();
+        for (var o : c.orders()) {
+            if (o != null && o.type() == app.domain.OrderType.REGULAR) regular.addAll(o.scheduleTimes());
+        }
+        int len = shiftLength(shift);
+        int after = prnTime != null && prnTime.matches(TIME) && inShift(shift, prnTime) ? sinceStart(shift, prnTime) : 0;
+        for (var r : model.sbarReport().recommendations()) {
+            if (r == null || r.time() == null || !r.time().matches(TIME)) continue; // 형식은 다른 검사가 본다
+            int t = sinceStart(shift, r.time());
+            if (t >= len) continue; // 근무 끝 이후 (다음 근무)
+            if (regular.contains(r.time()) && t > after) continue; // 근무 안의 남은 정규 투약
+            p.add("SBAR R 행 시각 " + r.time() + "이(가) " + label + " 안의 시각임 (R 행은 다음 근무에 할 일) — 고치는 법: "
+                    + "근무 끝(" + label.substring(label.indexOf('~') + 1, label.length() - 1) + ") 이후 시각이나, PRN 투약 뒤 남은 정규 투약 시각으로");
         }
     }
 
