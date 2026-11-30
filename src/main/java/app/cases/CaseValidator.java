@@ -239,36 +239,40 @@ public class CaseValidator {
             int t = minutes(n.time());
             first.merge(k, t, Math::min);
         }
-        for (String k : FLOW) {
+        // 관찰 중심 틀(D43)은 PRN 대신 정규 투약(MED) 메모가 투약 자리에 온다
+        String med = !first.containsKey(app.domain.RawNote.PRN) && first.containsKey(app.domain.RawNote.MED)
+                ? app.domain.RawNote.MED : app.domain.RawNote.PRN;
+        List<String> flow = FLOW.stream().map(k -> k.equals(app.domain.RawNote.PRN) ? med : k).toList();
+        for (String k : flow) {
             if (!first.containsKey(k)) p.add("rawNotes에 '" + app.domain.RawNote.KIND_NAMES.get(k) + "'(" + k + ") 메모가 없음");
         }
-        for (int i = 1; i < FLOW.size(); i++) {
-            Integer a = first.get(FLOW.get(i - 1));
-            Integer b = first.get(FLOW.get(i));
+        for (int i = 1; i < flow.size(); i++) {
+            Integer a = first.get(flow.get(i - 1));
+            Integer b = first.get(flow.get(i));
             if (a == null || b == null) continue;
-            boolean strict = FLOW.get(i).equals(app.domain.RawNote.REASSESS);
+            boolean strict = flow.get(i).equals(app.domain.RawNote.REASSESS);
             if (strict ? a >= b : a > b) {
                 // 고치는 법: 앞 종류 메모를 뒤 종류보다 앞 시각으로 옮긴다 (AI가 같은 실수를 되풀이하지 않게 구체적인 시각을 준다)
-                Integer before = i >= 2 ? first.get(FLOW.get(i - 2)) : null;
+                Integer before = i >= 2 ? first.get(flow.get(i - 2)) : null;
                 int target = strict ? b - 1 : b;
                 int suggest = before == null ? target - 3 : Math.max(before, Math.min(target, (before + target + 1) / 2));
-                p.add("사건 흐름이 어색함: " + app.domain.RawNote.KIND_NAMES.get(FLOW.get(i - 1)) + "(" + hhmm(a) + ") "
-                        + (strict ? "<" : "≤") + " " + app.domain.RawNote.KIND_NAMES.get(FLOW.get(i)) + "(" + hhmm(b) + ")이어야 함"
-                        + " (고치는 법: " + FLOW.get(i - 1) + " 메모 time을 " + hhmm(suggest) + "로 바꾸고, 그 메모 글은 "
-                        + app.domain.RawNote.KIND_NAMES.get(FLOW.get(i)) + " 전에 한 일로 쓴다)");
+                p.add("사건 흐름이 어색함: " + app.domain.RawNote.KIND_NAMES.get(flow.get(i - 1)) + "(" + hhmm(a) + ") "
+                        + (strict ? "<" : "≤") + " " + app.domain.RawNote.KIND_NAMES.get(flow.get(i)) + "(" + hhmm(b) + ")이어야 함"
+                        + " (고치는 법: " + flow.get(i - 1) + " 메모 time을 " + hhmm(suggest) + "로 바꾸고, 그 메모 글은 "
+                        + app.domain.RawNote.KIND_NAMES.get(flow.get(i)) + " 전에 한 일로 쓴다)");
             }
         }
-        Integer prn = first.get(app.domain.RawNote.PRN);
+        Integer prn = first.get(med);
         Integer re = first.get(app.domain.RawNote.REASSESS);
         if (prn != null && re != null && (re - prn < REASSESS_MIN || re - prn > REASSESS_MAX)) {
-            p.add("재평가(" + hhmm(re) + ")는 PRN 투약(" + hhmm(prn) + ") " + REASSESS_MIN + "~" + REASSESS_MAX + "분 뒤여야 함 (현재 "
+            p.add("재평가(" + hhmm(re) + ")는 " + app.domain.RawNote.KIND_NAMES.get(med) + "(" + hhmm(prn) + ") " + REASSESS_MIN + "~" + REASSESS_MAX + "분 뒤여야 함 (현재 "
                     + (re - prn) + "분)");
         }
         if (prn != null && c.answerKey() != null) {
             var time = app.scoring.ElementPattern.parseAll(c.answerKey().medicationElements()).stream()
                     .filter(e -> e.label().equals("시각")).findFirst().orElse(null);
             if (time != null && !time.equalsValue(hhmm(prn))) {
-                p.add("PRN 투약 메모 시각(" + hhmm(prn) + ")이 정답 키 투약 시각(" + time.expected() + ")과 다름");
+                p.add(app.domain.RawNote.KIND_NAMES.get(med) + " 메모 시각(" + hhmm(prn) + ")이 정답 키 투약 시각(" + time.expected() + ")과 다름");
             }
         }
     }
@@ -508,26 +512,51 @@ public class CaseValidator {
         checkRecommendationTimes(p, c, shift, label, prnTime);
     }
 
+    /** 다음 근무 시간의 길이(분): 근무 끝부터 8시간 (Day 다음 15:30~23:30, Evening 다음 23:30~07:30, Night 다음 07:30~15:30) */
+    static final int NEXT_SHIFT_MINUTES = 8 * 60;
+
+    /** 시각이 다음 근무 시간(근무 끝 ~ 그 뒤 8시간) 안인지 */
+    static boolean inNextShift(app.domain.Shift shift, String time) {
+        if (shift == null || time == null || !time.matches(TIME)) return true;
+        int t = sinceStart(shift, time), len = shiftLength(shift);
+        return t >= len && t <= len + NEXT_SHIFT_MINUTES;
+    }
+
+    /** 다음 근무 시간 글 (예: 15:30~23:30) */
+    public static String nextShiftRange(app.domain.Shift shift) {
+        int[] w = SHIFT_HOURS.get(shift);
+        int end = (w[1] + NEXT_SHIFT_MINUTES) % (24 * 60);
+        return String.format("%02d:%02d~%02d:%02d", w[1] / 60, w[1] % 60, end / 60, end % 60);
+    }
+
     /**
-     * SBAR R 행 시각 (D40): 다음 근무에 할 일이라 근무 끝 이후면 통과. 근무 안이면 PRN 투약 뒤에 남은 정규 투약 시각
-     * (정규 처방 scheduleTimes)일 때만 통과. 그 밖(근무 중 이미 지난 시각, 근무 중 관찰 시각)은 거부한다.
+     * SBAR R 행과 다음 근무 전달 메모의 시각 (v0.1.7): 다음 근무에 넘길 일이므로 다음 근무 시간(근무 끝 ~ 그 뒤 8시간) 안의 시각만 통과한다.
+     * 내 근무 안의 시각(이미 지난 투약 포함)과 다음 근무가 끝난 뒤의 시각(예: Evening 근무의 다음 날 08:30)은 거부한다.
+     * (D40의 '근무 안이면 PRN 뒤 남은 정규 투약은 통과' 예외와 D43의 '하루 1번 약의 다음 날 같은 시각' 예외는 없앴다.)
      */
     private static void checkRecommendationTimes(List<String> p, PatientCase c, app.domain.Shift shift, String label, String prnTime) {
+        String next = nextShiftRange(shift);
+        String fix = " — 고치는 법: 다음 근무 시간(" + next + ") 안의 일만 넘긴다(그 시간 안의 정규 투약 시각이나 관찰 계획 시각). "
+                + "이미 지난 시각, 내 근무 안의 시각, 그 뒤의 시각은 쓰지 않는다";
         var model = c.modelAnswer();
-        if (model == null || model.sbarReport() == null) return;
-        java.util.Set<String> regular = new java.util.HashSet<>();
-        for (var o : c.orders()) {
-            if (o != null && o.type() == app.domain.OrderType.REGULAR) regular.addAll(o.scheduleTimes());
+        if (model != null && model.sbarReport() != null) {
+            for (var r : model.sbarReport().recommendations()) {
+                if (r == null || r.time() == null || !r.time().matches(TIME)) continue; // 형식은 다른 검사가 본다
+                if (!inNextShift(shift, r.time())) {
+                    p.add("SBAR R 행 시각 " + r.time() + "이(가) 다음 근무 시간(" + next + ") 밖 (" + label + "의 다음 근무에 할 일만)" + fix);
+                }
+            }
         }
-        int len = shiftLength(shift);
-        int after = prnTime != null && prnTime.matches(TIME) && inShift(shift, prnTime) ? sinceStart(shift, prnTime) : 0;
-        for (var r : model.sbarReport().recommendations()) {
-            if (r == null || r.time() == null || !r.time().matches(TIME)) continue; // 형식은 다른 검사가 본다
-            int t = sinceStart(shift, r.time());
-            if (t >= len) continue; // 근무 끝 이후 (다음 근무)
-            if (regular.contains(r.time()) && t > after) continue; // 근무 안의 남은 정규 투약
-            p.add("SBAR R 행 시각 " + r.time() + "이(가) " + label + " 안의 시각임 (R 행은 다음 근무에 할 일) — 고치는 법: "
-                    + "근무 끝(" + label.substring(label.indexOf('~') + 1, label.length() - 1) + ") 이후 시각이나, PRN 투약 뒤 남은 정규 투약 시각으로");
+        for (var n : c.rawNotes()) {
+            if (n == null || n.irrelevant() || !app.domain.RawNote.NEXT_SHIFT.equals(n.kind()) || n.text() == null) continue;
+            var m = ANY_TIME.matcher(n.text());
+            while (m.find()) {
+                String t = m.group();
+                if (t.equals(n.time())) continue; // 메모를 적은 시각
+                if (!inNextShift(shift, t)) {
+                    p.add("다음 근무 전달 메모(" + n.time() + ")의 시각 " + t + "이(가) 다음 근무 시간(" + next + ") 밖" + fix);
+                }
+            }
         }
     }
 
@@ -833,6 +862,15 @@ public class CaseValidator {
 
     /** SBAR 영역별 최소 요소 수 (PC-01 정답 키 구성: S 2, B 3, A 2, R 2) */
     static final int MIN_S = 2, MIN_B = 3, MIN_A = 2, MIN_R = 2;
+    /** 다음 근무 시간에 정규 투약이 없을 때 R 요소 최소 수 (시각이 있는 관찰 계획) */
+    static final int MIN_R_NO_MED = 1;
+
+    /** 관찰 중심 틀(D43) 케이스인지: PRN 처방이 없고 정규 투약(MED) 메모가 있다 */
+    static boolean observationFrame(PatientCase c) {
+        boolean prn = c.orders().stream().anyMatch(o -> o != null && o.type() == OrderType.PRN);
+        boolean med = c.rawNotes() != null && c.rawNotes().stream().anyMatch(n -> n != null && app.domain.RawNote.MED.equals(n.kind()));
+        return !prn && med;
+    }
     private static final java.util.regex.Pattern HHMM = java.util.regex.Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d");
 
     /**
@@ -852,7 +890,19 @@ public class CaseValidator {
         count(p, "situation(S)", s.situation(), MIN_S, "사건 증상, PRN 투약 약명");
         count(p, "background(B)", s.background(), MIN_B, "진단, 입원 일수(N일), 현재 정규 처방 약명");
         count(p, "assessment(A)", s.assessment(), MIN_A, "재평가 수치(예: VAS 2, RASS 0), 재평가 결과");
-        count(p, "recommendation(R)", s.recommendation(), MIN_R, "다음 시각 정규 투약(HH:mm&약명), 관찰 계획");
+        // 다음 근무 시간 안에 정규 투약이 있을 때만 R의 '다음 시각 정규 투약' 요소를 요구한다 (v0.1.7)
+        app.domain.Shift sh = taskShift(c.task());
+        boolean nextMed = sh == null || c.orders().stream().anyMatch(o -> o != null && o.type() == OrderType.REGULAR
+                && o.scheduleTimes().stream().anyMatch(t -> t != null && t.matches(TIME) && inNextShift(sh, t)));
+        // 다음 근무 시간에 정규 투약이 없으면 R 요소는 시각이 있는 관찰 계획 1개 이상 (D43 보완: 실제 생성에서 2개를 채우지 못함)
+        if (nextMed) {
+            count(p, "recommendation(R)", s.recommendation(), MIN_R, "다음 근무 시간 안의 정규 투약(HH:mm&약명)과 관찰 계획");
+        } else {
+            count(p, "recommendation(R)", s.recommendation(), MIN_R_NO_MED, "다음 근무 시간 안의 관찰 계획(시각 포함)");
+            if (!s.recommendation().isEmpty() && s.recommendation().stream().noneMatch(e -> HHMM.matcher(synonyms(e)).find())) {
+                p.add("answerKey SBAR R 요소에 시각(HH:mm)이 든 관찰 계획이 없음 (다음 근무 시간에 정규 투약이 없을 때, 예: \"01:00 수면 관찰=01:00&수면\")");
+            }
+        }
         // 약 이름: 처방 약명과 허용 약물 목록의 이름·별칭 (소문자)
         List<String> regular = new ArrayList<>();
         List<String> prn = new ArrayList<>();
@@ -873,10 +923,15 @@ public class CaseValidator {
         if (!regular.isEmpty() && none(s.background(), regular)) {
             p.add("answerKey SBAR B 요소에 현재 정규 처방 약명이 없음 (예: \"현재 처방=아리피프라졸|aripiprazole\")");
         }
-        if (s.assessment().stream().noneMatch(e -> synonyms(e).matches(".*\\d.*"))) {
+        // A의 재평가 요소: PRN 틀은 재평가 수치(숫자), 관찰 중심 틀은 수치를 지어내지 않으므로 시각이 적힌 재관찰(예: 22:00 재관찰)도 인정한다
+        if (observationFrame(c)) {
+            if (s.assessment().stream().noneMatch(e -> synonyms(e).matches(".*\\d.*"))) {
+                p.add("answerKey SBAR A 요소에 재관찰 시각(HH:mm)이나 관찰 횟수가 없음 (관찰 중심 틀: 수치를 지어내지 않고 투약 뒤 재확인 시각을 쓴다, 예: \"재관찰=22:00&재관찰|재확인\")");
+            }
+        } else if (s.assessment().stream().noneMatch(e -> synonyms(e).matches(".*\\d.*"))) {
             p.add("answerKey SBAR A 요소에 재평가 수치(숫자)가 없음 (예: \"재평가 결과=vas 2|vas 8→2\", \"RASS 0=rass 0\")");
         }
-        if (!regular.isEmpty() && s.recommendation().stream().noneMatch(e -> HHMM.matcher(synonyms(e)).find() && hasAny(synonyms(e), regular))) {
+        if (nextMed && !regular.isEmpty() && s.recommendation().stream().noneMatch(e -> HHMM.matcher(synonyms(e)).find() && hasAny(synonyms(e), regular))) {
             p.add("answerKey SBAR R 요소에 다음 시각 정규 투약(HH:mm과 약명)이 없음 (예: \"18:30 리튬 투약=18:30&리튬|lithium\")");
         }
     }
@@ -994,6 +1049,7 @@ public class CaseValidator {
             }
             return;
         }
+        checkTimeRules(p, at, m, d, dose, times);
         if (d.timesPerDay() != null && !d.timesPerDay().equals(times)) {
             p.add(at + " 1일 " + times + "회가 허용 분할 횟수(" + d.timesPerDay() + "회)와 다름");
         }
@@ -1031,6 +1087,142 @@ public class CaseValidator {
 
     private static boolean blank(String s) {
         return s == null || s.isBlank();
+    }
+
+    /**
+     * 허가 용법의 투약 시각 조건 (D43, allowed-drugs.json timeRules): 1일 횟수에 맞는 조건을 찾고, 시각을 이른 순서로
+     * 조건의 시간대 안에 두었는지 본다 (예: 도네페질 1일 1회 취침 전 21:00~22:30). 조건이 없는 약은 보지 않는다.
+     */
+    static void checkTimeRules(List<String> p, String at, Medication m, AllowedDrug d, double dose, int times) {
+        if (d.timeRules().isEmpty() || m.scheduleTimes().isEmpty()) return;
+        if (m.scheduleTimes().stream().anyMatch(t -> t == null || !t.matches(TIME))) return; // 형식은 다른 검사가 본다
+        double daily = dose * times;
+        String allowedText = String.join(" / ", d.timeRules().stream().map(r -> r.label() + "(" + windowsText(r) + ")").toList());
+        AllowedDrug.TimeRule rule = d.timeRules().stream().filter(r -> r.times() != null && r.times() == times)
+                .filter(r -> r.maxDailyDose() == null || daily <= r.maxDailyDose() + 1e-9).findFirst().orElse(null);
+        if (rule == null) {
+            p.add(at + " " + d.name() + " 1일 " + times + "회 " + fmt(daily) + "mg이(가) 허가 용법의 투약 횟수·시각과 다름 — 고치는 법: " + allowedText);
+            return;
+        }
+        List<String> sorted = m.scheduleTimes().stream().sorted().toList();
+        for (int k = 0; k < sorted.size() && k < rule.windows().size(); k++) {
+            DoseWindows.Window w = DoseWindows.get(rule.windows().get(k));
+            if (w != null && !w.contains(minutes(sorted.get(k)))) {
+                p.add(at + " " + d.name() + " 투약 시각 " + sorted.get(k) + "이(가) 허가 용법 '" + rule.label() + "'의 " + w.label()
+                        + " 시간대(" + w.range() + ") 밖 — 고치는 법: scheduleTimes를 " + windowsText(rule) + " 안으로");
+            }
+        }
+    }
+
+    /** 조건의 시간대 글 (예: 아침 식사 06:30~09:00, 저녁 식사 17:00~19:30) */
+    static String windowsText(AllowedDrug.TimeRule r) {
+        return String.join(", ", r.windows().stream().map(DoseWindows::get).filter(java.util.Objects::nonNull)
+                .map(w -> w.label() + " " + w.range()).toList());
+    }
+
+    // ---- 진단 검사 (D43): 진단 목록·나이·진단에 맞는 약·진단별 용량·노인주의 약·관찰 중심 틀의 투약 ----
+
+    /** 이 나이부터 DUR 노인주의 약을 쓰지 않는다 */
+    public static final int ELDERLY_AGE = 65;
+
+    /**
+     * 진단 데이터(diagnoses.json)로 생성 케이스를 검사한다. 진단 목록에 없는 진단, 진단별 나이 범위 밖, 그 진단에 허가되지 않은 약,
+     * 진단별 1일 용량 범위 밖, 부가요법인데 함께 쓸 약이 없음, 65세 이상에게 DUR 노인주의 약, 관찰 중심 틀에서 정답 투약이
+     * 정규 처방의 투약 시각이 아님을 문제로 알린다. 고치는 법을 함께 붙인다.
+     */
+    public List<String> checkDiagnosis(PatientCase c, Diagnoses diagnoses) {
+        List<String> p = new ArrayList<>();
+        if (c == null || c.patient() == null || diagnoses == null) return p;
+        var pt = c.patient();
+        var found = diagnoses.find(pt.diagnosis());
+        if (found.isEmpty()) {
+            p.add("patient.diagnosis '" + pt.diagnosis() + "'이(가) 진단 목록에 없음 — 고치는 법: 요청한 진단을 그대로 쓴다");
+            return p;
+        }
+        Diagnoses.Diagnosis dx = found.get();
+        Integer age = pt.age();
+        if (age != null && dx.minAge() != null && dx.maxAge() != null && (age < dx.minAge() || age > dx.maxAge())) {
+            p.add("patient.age " + age + "세가 " + dx.name() + " 나이 범위(" + dx.minAge() + "~" + dx.maxAge() + "세) 밖");
+        }
+        List<String> regularNames = new ArrayList<>();
+        for (Medication m : c.orders()) {
+            if (m == null || m.type() != OrderType.REGULAR) continue;
+            allowed.find(m.drugName()).ifPresent(d -> regularNames.add(d.name()));
+        }
+        for (int i = 0; i < c.orders().size(); i++) {
+            Medication m = c.orders().get(i);
+            if (m == null || m.type() == OrderType.PAST || blank(m.drugName())) continue;
+            var drug = allowed.find(m.drugName());
+            if (drug.isEmpty()) continue; // 허용 목록 밖은 checkOrder가 알린다
+            AllowedDrug d = drug.get();
+            String at = "orders[" + i + "] " + d.name();
+            if (age != null && age >= ELDERLY_AGE && d.forElderlyCaution()) {
+                p.add(at + "은(는) DUR 노인주의 약이라 " + ELDERLY_AGE + "세 이상 환자에게 쓰지 않음 — 고치는 법: 이 약을 빼고 진단 목록의 다른 약을 쓴다");
+            }
+            if (m.type() == OrderType.PRN) {
+                if (!dx.prnAllows(d)) {
+                    p.add(at + "은(는) " + dx.name() + "의 PRN 약이 아님" + (dx.prn().isEmpty()
+                            ? " (관찰 중심 틀이라 PRN 처방을 두지 않음)" : " (쓸 수 있는 PRN: " + String.join(", ", dx.prn()) + ")"));
+                }
+                continue;
+            }
+            var reg = dx.regularFor(d);
+            if (reg.isEmpty()) {
+                p.add(at + "은(는) " + dx.name() + "에 허가된 정규약이 아님 (쓸 수 있는 정규약: "
+                        + String.join(", ", dx.regular().stream().map(Diagnoses.RegularDrug::drug).toList()) + ")");
+                continue;
+            }
+            var r = reg.get();
+            for (String need : r.requires()) {
+                if (regularNames.stream().noneMatch(n -> n.equalsIgnoreCase(need))) {
+                    p.add(at + "은(는) " + dx.name() + "에서 부가요법이라 " + need + " 정규 처방과 함께 써야 함");
+                }
+            }
+            Double dose = parseDose(m.dose());
+            Integer times = timesPerDay(m);
+            if (dose != null && times != null) {
+                double daily = dose * times;
+                if (r.minDailyDose() != null && daily < r.minDailyDose() - 1e-9 || r.maxDailyDose() != null && daily > r.maxDailyDose() + 1e-9) {
+                    p.add(at + " 1일 " + fmt(daily) + "mg이(가) " + dx.name() + " 허가 용량(" + (r.minDailyDose() == null ? "" : fmt(r.minDailyDose())) + "~"
+                            + (r.maxDailyDose() == null ? "" : fmt(r.maxDailyDose()))
+                            + "mg/일) 밖");
+                }
+            }
+        }
+        if (dx.observation()) {
+            // 관찰 중심 틀은 정규약 1개 (같은 계열 약을 함께 쓰는 조합은 근거를 확인하지 않았다)
+            long regularCount = c.orders().stream().filter(o -> o != null && o.type() == OrderType.REGULAR).count();
+            if (regularCount > 1) {
+                p.add("관찰 중심 틀은 정규약을 1개만 둠 (현재 " + regularCount + "개) — 고치는 법: 요청한 정규약 하나만 처방한다");
+            }
+            checkObservationMedication(p, c);
+        }
+        return p;
+    }
+
+    /** 관찰 중심 틀: 정답 투약(medicationElements)이 정규 처방의 약이고 시각이 그 처방의 scheduleTimes 중 하나여야 한다 */
+    private void checkObservationMedication(List<String> p, PatientCase c) {
+        if (c.answerKey() == null) return;
+        var els = app.scoring.ElementPattern.parseAll(c.answerKey().medicationElements());
+        var drugEl = els.stream().filter(e -> e.label().equals("약명")).findFirst().orElse(null);
+        var timeEl = els.stream().filter(e -> e.label().equals("시각")).findFirst().orElse(null);
+        if (drugEl == null || timeEl == null) return;
+        Medication match = null;
+        for (Medication m : c.orders()) {
+            if (m == null || m.type() != OrderType.REGULAR || blank(m.drugName())) continue;
+            if (drugEl.groups().get(0).stream().anyMatch(alt -> drugNames(m.drugName()).contains(alt.toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", "")))
+                    || drugEl.foundIn(m.drugName())) {
+                match = m;
+            }
+        }
+        if (match == null) {
+            p.add("관찰 중심 틀: answerKey 투약 정답(" + drugEl.expected() + ")이 정규 처방 약이 아님 — 고치는 법: 근무 중 정규 투약 1건을 정답으로 쓴다");
+            return;
+        }
+        if (match.scheduleTimes().stream().noneMatch(timeEl::equalsValue)) {
+            p.add("관찰 중심 틀: 정답 투약 시각(" + timeEl.expected() + ")이 " + match.drugName() + " 처방 투약 시각 " + match.scheduleTimes()
+                    + "에 없음 — 고치는 법: 처방 scheduleTimes의 시각에 투약한다");
+        }
     }
 
     // ---- 반복 검사 (D41): 최근 케이스와 행동 낱말·환자 말이 많이 겹치면 거부 ----

@@ -83,11 +83,12 @@ class DrugInfoTest {
     @Test
     void 저장된_파일은_PC01_처방약명으로_찾는다() {
         DrugInfoCatalog c = DrugInfoCatalog.load();
-        // 허용 약물 4종 + 진단 확장 조사(D42)로 받은 18종. 조사분은 허용 약물이 아니라 화면에 보이지 않는다
+        // 허용 약물 4종 + 진단 확장 조사(D42)로 받은 18종. D43에서 허용 약물에 넣은 약은 투약 화면에도 보인다
         assertEquals(22, c.all().size());
         assertEquals(java.util.List.of("Aripiprazole", "Olanzapine", "Lithium", "Lorazepam"),
                 c.all().subList(0, 4).stream().map(DrugInfo::drug).toList());
-        assertTrue(c.find("Sertraline").isEmpty());
+        assertEquals("Sertraline", c.find("설트랄린").orElseThrow().drug()); // D43 허용 약물
+        assertTrue(c.find("Divalproex").isEmpty()); // 체중 기준이라 허용 약물에 넣지 않음
         // PC-01 처방 약명과 별칭
         assertEquals("Lithium", c.find("Lithium carbonate").orElseThrow().drug());
         assertEquals("Lorazepam", c.find("로라제팜").orElseThrow().drug());

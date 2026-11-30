@@ -51,7 +51,10 @@ final class GeneratedCaseJson {
             if (m.get("medicationRecord") instanceof JsonObject r) upperValue(r, "result");
             if (m.get("sbarReport") instanceof JsonObject sb && sb.get("recommendations") instanceof JsonArray recs) {
                 for (JsonElement x : recs) {
-                    if (x instanceof JsonObject row) dropRepeatedTime(row);
+                    if (x instanceof JsonObject row) {
+                        tidyTime(row);
+                        dropRepeatedTime(row);
+                    }
                 }
             }
         }
@@ -117,6 +120,19 @@ final class GeneratedCaseJson {
             }
         }
         return String.join("\n", parts);
+    }
+
+    /**
+     * R 행 time에 시각과 함께 붙은 말을 뗀다 (D43, 형식): "다음날 13:30" → "13:30", "9:00" → "09:00".
+     * 시각이 하나만 있을 때만 바꾸고, 시각이 없거나 둘 이상이면 그대로 두어 검사기가 알린다.
+     */
+    static void tidyTime(JsonObject row) {
+        if (!(row.get("time") instanceof JsonPrimitive t) || !t.isString()) return;
+        var m = java.util.regex.Pattern.compile("(?<!\\d)([01]?\\d|2[0-3]):([0-5]\\d)(?!\\d)").matcher(t.getAsString());
+        if (!m.find()) return;
+        String hhmm = String.format("%02d:%s", Integer.parseInt(m.group(1)), m.group(2));
+        if (m.find()) return;
+        row.addProperty("time", hhmm);
     }
 
     /**

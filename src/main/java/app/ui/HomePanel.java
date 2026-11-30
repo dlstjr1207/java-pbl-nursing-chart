@@ -54,14 +54,20 @@ public class HomePanel extends JPanel implements Reloadable {
         this.controller = controller;
         this.onChanged = onChanged;
         setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+        // 메시지 줄(안내·오류)은 맨 위에 둔다. 아래쪽에 두면 과거 기록이 늘어 스크롤 밖으로 밀려
+        // 'AI 환자 준비 중'(생성 버튼 아래 줄)만 보이고 안내가 안 보였다 (v0.1.6 Windows 확인)
+        messageLabel.setName("homeMessage");
+        messageLabel.setForeground(new Color(0xB91C1C));
+        JPanel start = new JPanel(new BorderLayout(6, 6));
+        start.setOpaque(false);
+        start.add(messageLabel, BorderLayout.NORTH);
+        start.add(buildStartArea(), BorderLayout.CENTER);
         JPanel top = new JPanel(new BorderLayout(12, 12));
         top.setOpaque(false);
-        top.add(buildStartArea(), BorderLayout.NORTH);
+        top.add(start, BorderLayout.NORTH);
         top.add(buildSavedArea(), BorderLayout.CENTER);
         add(top, BorderLayout.NORTH);
         add(buildRecordArea(), BorderLayout.CENTER);
-        add(messageLabel, BorderLayout.SOUTH);
-        messageLabel.setForeground(new Color(0xB91C1C));
     }
 
     /** 실습 시작 영역: 기본 케이스 버튼과 AI 생성 버튼(비활성 시 이유 표시). */
@@ -149,6 +155,9 @@ public class HomePanel extends JPanel implements Reloadable {
         aiButton.setText(controller.hasPrepared() ? "AI로 새 케이스 생성 (미리 만든 환자로 바로 시작)" : "AI로 새 케이스 생성");
         preparingLabel.setText(preparing ? HomeController.PREPARING_TEXT : " ");
     }
+
+    /** 메시지 줄 문구 (테스트용) */
+    String messageText() { return messageLabel.getText(); }
 
     /** 준비 중 표시 문구 (테스트용) */
     String preparingText() { return preparingLabel.getText(); }

@@ -44,8 +44,11 @@ class Pc01DataTest {
     }
 
     @Test
-    void 허용_약물_목록은_4개이고_PC01_처방은_모두_통과한다() {
-        assertEquals(4, allowed.all().size());
+    void 허용_약물_목록은_19개이고_PC01_처방은_모두_통과한다() {
+        // 기존 4종 + 진단 확장 15종 (D43). 기존 4종은 순서 그대로
+        assertEquals(19, allowed.all().size());
+        assertEquals(List.of("Aripiprazole", "Olanzapine", "Lithium", "Lorazepam"),
+                allowed.all().subList(0, 4).stream().map(AllowedDrug::name).toList());
         List<String> problems = new CaseValidator(allowed).check(pc01);
         assertTrue(problems.isEmpty(), problems.toString());
     }

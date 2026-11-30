@@ -57,7 +57,11 @@ class CaseValidatorTest {
         assertTrue(p.contains("answerKey SBAR B 요소에 입원 일수(10일)가 없음 (예: \"입원 10일=10일\")"), p.toString());
         assertTrue(p.stream().anyMatch(x -> x.startsWith("answerKey SBAR B 요소에 현재 정규 처방 약명이 없음")), p.toString());
         assertTrue(p.stream().anyMatch(x -> x.startsWith("answerKey SBAR A 요소에 재평가 수치(숫자)가 없음")), p.toString());
-        assertTrue(p.stream().anyMatch(x -> x.startsWith("answerKey SBAR R 요소에 다음 시각 정규 투약(HH:mm과 약명)이 없음")), p.toString());
+        // 다음 근무 시간(Day면 15:30~23:30)에 정규 투약이 없으면 R의 정규 투약 요소는 요구하지 않는다 (v0.1.7)
+        assertTrue(p.stream().noneMatch(x -> x.startsWith("answerKey SBAR R 요소에 다음 시각 정규 투약")), p.toString());
+        // 다음 근무 시간에 정규 투약(18:00)이 있으면 요구한다
+        List<String> p2 = validator.check(DomainJson.fromJson(weak.replace("\"scheduleTimes\":[\"08:00\"]", "\"scheduleTimes\":[\"08:00\",\"18:00\"]"), PatientCase.class));
+        assertTrue(p2.stream().anyMatch(x -> x.startsWith("answerKey SBAR R 요소에 다음 시각 정규 투약(HH:mm과 약명)이 없음")), p2.toString());
         // PC-01은 이 기준을 통과한다 (기준이 PC-01 구성에서 나왔으므로)
         PatientCase pc01 = new CaseLoader().load("PC-01");
         List<String> q = new java.util.ArrayList<>();

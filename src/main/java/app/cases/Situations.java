@@ -91,7 +91,12 @@ public final class Situations {
      * 진단에 맞는 상황이 없으면 빈 값.
      */
     public Optional<Situation> pick(String diagnosis, Collection<String> recentIds, Random random) {
-        List<Situation> fit = forDiagnosis(diagnosis);
+        return pick(diagnosis, recentIds, random, null);
+    }
+
+    /** 근무(shift, 예: EVENING)에 둘 수 있는 상황만 골라 같은 방식으로 고른다. shift가 null이면 모두. 맞는 것이 없으면 빈 값 */
+    public Optional<Situation> pick(String diagnosis, Collection<String> recentIds, Random random, String shift) {
+        List<Situation> fit = forDiagnosis(diagnosis).stream().filter(s -> shift == null || s.shifts().contains(shift)).toList();
         if (fit.isEmpty()) return Optional.empty();
         List<Situation> left = fit.stream().filter(s -> !recentIds.contains(s.id())).toList();
         List<Situation> from = left.isEmpty() ? fit : left;
