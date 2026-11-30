@@ -102,7 +102,10 @@ public class Main {
         CaseGenerator generator = new CaseGenerator(ai, new CaseValidator(AllowedDrugs.load()),
                 new CaseLoader(), CaseGenerator.DEFAULT_MAX_ATTEMPTS);
         // 개인 메인의 평가지표·과거 기록은 로그인한 사용자의 기록만 조회한다.
-        HomePanel home = new HomePanel(new HomeController(state, new CaseLoader(), generator), frame::refresh,
+        // AI로 만든 환자는 사용자별 파일로 저장해 개인 메인 '내가 만든 AI 환자'에서 다시 연다 (D40, DB 모드도 같은 파일 방식)
+        app.storage.GeneratedCaseStore savedCases = new app.storage.GeneratedCaseStore(dataDir.resolve(app.storage.GeneratedCaseStore.DIR_NAME));
+        HomePanel home = new HomePanel(new HomeController(state, new CaseLoader(), generator, savedCases,
+                () -> auth.currentUser().map(app.auth.User::loginId).orElse(null)), frame::refresh,
                 () -> auth.currentUser().map(u -> new ResultView(storage.attempts(), u.id())).orElse(null));
         // 과거 기록을 누르면 같은 결과 화면으로 연다 (polish B-4)
         home.setOnOpen(a -> {
