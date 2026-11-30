@@ -862,6 +862,15 @@ public class CaseValidator {
 
     /** SBAR 영역별 최소 요소 수 (PC-01 정답 키 구성: S 2, B 3, A 2, R 2) */
     static final int MIN_S = 2, MIN_B = 3, MIN_A = 2, MIN_R = 2;
+    /** 다음 근무 시간에 정규 투약이 없을 때 R 요소 최소 수 (시각이 있는 관찰 계획) */
+    static final int MIN_R_NO_MED = 1;
+
+    /** 관찰 중심 틀(D43) 케이스인지: PRN 처방이 없고 정규 투약(MED) 메모가 있다 */
+    static boolean observationFrame(PatientCase c) {
+        boolean prn = c.orders().stream().anyMatch(o -> o != null && o.type() == OrderType.PRN);
+        boolean med = c.rawNotes() != null && c.rawNotes().stream().anyMatch(n -> n != null && app.domain.RawNote.MED.equals(n.kind()));
+        return !prn && med;
+    }
     private static final java.util.regex.Pattern HHMM = java.util.regex.Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d");
 
     /**
@@ -881,8 +890,19 @@ public class CaseValidator {
         count(p, "situation(S)", s.situation(), MIN_S, "사건 증상, PRN 투약 약명");
         count(p, "background(B)", s.background(), MIN_B, "진단, 입원 일수(N일), 현재 정규 처방 약명");
         count(p, "assessment(A)", s.assessment(), MIN_A, "재평가 수치(예: VAS 2, RASS 0), 재평가 결과");
-        count(p, "recommendation(R)", s.recommendation(), MIN_R, "다음 근무 시간 안의 정규 투약(HH:mm&약명)과 관찰 계획, "
-                + "그 시간에 정규 투약이 없으면 관찰 계획 2개(시각 포함)");
+        // 다음 근무 시간 안에 정규 투약이 있을 때만 R의 '다음 시각 정규 투약' 요소를 요구한다 (v0.1.7)
+        app.domain.Shift sh = taskShift(c.task());
+        boolean nextMed = sh == null || c.orders().stream().anyMatch(o -> o != null && o.type() == OrderType.REGULAR
+                && o.scheduleTimes().stream().anyMatch(t -> t != null && t.matches(TIME) && inNextShift(sh, t)));
+        // 다음 근무 시간에 정규 투약이 없으면 R 요소는 시각이 있는 관찰 계획 1개 이상 (D43 보완: 실제 생성에서 2개를 채우지 못함)
+        if (nextMed) {
+            count(p, "recommendation(R)", s.recommendation(), MIN_R, "다음 근무 시간 안의 정규 투약(HH:mm&약명)과 관찰 계획");
+        } else {
+            count(p, "recommendation(R)", s.recommendation(), MIN_R_NO_MED, "다음 근무 시간 안의 관찰 계획(시각 포함)");
+            if (!s.recommendation().isEmpty() && s.recommendation().stream().noneMatch(e -> HHMM.matcher(synonyms(e)).find())) {
+                p.add("answerKey SBAR R 요소에 시각(HH:mm)이 든 관찰 계획이 없음 (다음 근무 시간에 정규 투약이 없을 때, 예: \"01:00 수면 관찰=01:00&수면\")");
+            }
+        }
         // 약 이름: 처방 약명과 허용 약물 목록의 이름·별칭 (소문자)
         List<String> regular = new ArrayList<>();
         List<String> prn = new ArrayList<>();
@@ -903,13 +923,14 @@ public class CaseValidator {
         if (!regular.isEmpty() && none(s.background(), regular)) {
             p.add("answerKey SBAR B 요소에 현재 정규 처방 약명이 없음 (예: \"현재 처방=아리피프라졸|aripiprazole\")");
         }
-        if (s.assessment().stream().noneMatch(e -> synonyms(e).matches(".*\\d.*"))) {
+        // A의 재평가 요소: PRN 틀은 재평가 수치(숫자), 관찰 중심 틀은 수치를 지어내지 않으므로 시각이 적힌 재관찰(예: 22:00 재관찰)도 인정한다
+        if (observationFrame(c)) {
+            if (s.assessment().stream().noneMatch(e -> synonyms(e).matches(".*\\d.*"))) {
+                p.add("answerKey SBAR A 요소에 재관찰 시각(HH:mm)이나 관찰 횟수가 없음 (관찰 중심 틀: 수치를 지어내지 않고 투약 뒤 재확인 시각을 쓴다, 예: \"재관찰=22:00&재관찰|재확인\")");
+            }
+        } else if (s.assessment().stream().noneMatch(e -> synonyms(e).matches(".*\\d.*"))) {
             p.add("answerKey SBAR A 요소에 재평가 수치(숫자)가 없음 (예: \"재평가 결과=vas 2|vas 8→2\", \"RASS 0=rass 0\")");
         }
-        // 다음 근무 시간 안에 정규 투약이 있을 때만 R의 '다음 시각 정규 투약' 요소를 요구한다 (v0.1.7)
-        app.domain.Shift sh = taskShift(c.task());
-        boolean nextMed = sh == null || c.orders().stream().anyMatch(o -> o != null && o.type() == OrderType.REGULAR
-                && o.scheduleTimes().stream().anyMatch(t -> t != null && t.matches(TIME) && inNextShift(sh, t)));
         if (nextMed && !regular.isEmpty() && s.recommendation().stream().noneMatch(e -> HHMM.matcher(synonyms(e)).find() && hasAny(synonyms(e), regular))) {
             p.add("answerKey SBAR R 요소에 다음 시각 정규 투약(HH:mm과 약명)이 없음 (예: \"18:30 리튬 투약=18:30&리튬|lithium\")");
         }

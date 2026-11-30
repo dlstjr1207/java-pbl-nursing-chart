@@ -175,6 +175,6 @@ class ShiftWindowTest {
         assertFalse(sys.contains("근무 안이면 PRN 투약 뒤에 남은 정규 투약"), sys);
         String c = g.conditions();
         assertTrue(c.contains("SBAR R 행 시각: 다음 근무 시간("), c);
-        assertTrue(c.contains("recommendation 2개를 모두 그 시간 안의 관찰 계획"), c);
+        assertTrue(c.contains("recommendation은 그 시간 안의 관찰 계획 1~2개"), c);
     }
 }

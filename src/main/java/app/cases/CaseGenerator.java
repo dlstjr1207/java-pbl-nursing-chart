@@ -248,7 +248,7 @@ public class CaseGenerator {
             }
             PatientCase c;
             try {
-                c = tidyKeyEndings(withCurrentDiagnosis(withPlannedDates(parse(content))));
+                c = repairSbarKey(tidyKeyEndings(withCurrentDiagnosis(withPlannedDates(parse(content)))));
             } catch (RuntimeException e) {
                 // 원인을 다음 요청에 알려 고치게 한다
                 problems = List.of("JSON 형식 오류: 응답을 케이스로 읽을 수 없음 (" + shortReason(e) + ")");
@@ -373,6 +373,81 @@ public class CaseGenerator {
         return new PatientCase(c.id(), c.title(), c.difficulty(), c.objectives(), c.reviewStatus(), c.source(), c.patient(), c.adr(),
                 c.riskTier(), c.orders(), c.regimenHistory(), c.lithiumLevel(), c.vitals(), c.observationLog(), c.safetyRounds(),
                 c.briefing(), c.sbarReference(), k2, c.modelAnswer(), c.rawNotes(), c.task());
+    }
+
+    private static final java.util.regex.Pattern HHMM = java.util.regex.Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d");
+
+    /**
+     * 정답 키 SBAR 요소 보정 (D43 보완, 형식 정리). 새 사실을 만들지 않고 메모에 이미 있는 시각·낱말만 쓴다.
+     * 1) 관찰 중심 틀인데 A 요소에 숫자(시각·횟수)가 하나도 없으면, 투약 뒤 재확인(REASSESS) 메모의 시각으로 '재관찰 시각=HH:mm' 요소를 더하고,
+     *    모범 SBAR A에 그 시각이 없으면 'HH:mm 재확인'을 덧붙인다 (AI가 '수치를 지어내지 말라'는 지시를 따르느라 숫자 요소를 비우는 경우).
+     * 2) R 요소가 메모에 없을 때, 그 요소의 시각이 메모에 있으면 '그 시각&메모와 모범 R 행에 함께 있는 낱말'로 줄인다
+     *    (예: '01:00 상태 확인'이 메모에 '01:00 라운딩 때 상태 살핌'으로 있으면 '01:00&상태').
+     */
+    static PatientCase repairSbarKey(PatientCase c) {
+        if (c == null || c.answerKey() == null || c.answerKey().sbarElements() == null || c.rawNotes() == null) return c;
+        var m = c.modelAnswer();
+        var report = m == null ? null : m.sbarReport();
+        if (report == null) return c;
+        StringBuilder rel = new StringBuilder();
+        for (app.domain.RawNote n : c.rawNotes()) {
+            // 검사기와 같이 메모 시각도 메모 글로 본다
+            if (n != null && !n.irrelevant() && n.text() != null) rel.append(nz(n.time())).append(' ').append(n.text()).append('\n');
+        }
+        String notes = keyNorm(rel.toString());
+        var sb = c.answerKey().sbarElements();
+        List<String> assessment = new ArrayList<>(sb.assessment());
+        String modelA = nz(report.assessment());
+        if (CaseValidator.observationFrame(c) && assessment.stream().noneMatch(e -> e != null && e.substring(e.indexOf('=') + 1).matches("(?s).*\\d.*"))) {
+            String t = c.rawNotes().stream().filter(n -> n != null && app.domain.RawNote.REASSESS.equals(n.kind()) && n.time() != null
+                    && HHMM.matcher(n.time()).matches()).map(app.domain.RawNote::time).findFirst().orElse(null);
+            if (t != null && notes.contains(t)) {
+                assessment.add("재관찰 시각=" + t);
+                if (!modelA.contains(t)) modelA = (modelA.isBlank() ? "" : modelA.strip().replaceAll("[.。]$", "") + ". ") + t + " 재확인.";
+            }
+        }
+        StringBuilder rowsText = new StringBuilder();
+        for (var x : report.recommendations()) {
+            if (x != null) rowsText.append(nz(x.time())).append(' ').append(nz(x.intervention())).append('\n');
+        }
+        String rows = keyNorm(rowsText.toString());
+        List<String> rec = new ArrayList<>();
+        for (String e : sb.recommendation()) {
+            rec.add(e == null || app.scoring.ElementPattern.parse(e).foundIn(rel.toString()) ? e : shortenRecommendation(e, notes, rows));
+        }
+        var sb2 = new app.domain.SbarElements(sb.situation(), sb.background(), assessment, rec);
+        var k2 = new app.domain.AnswerKey(c.answerKey().observationElements(), c.answerKey().medicationElements(), sb2);
+        var report2 = new app.domain.SbarReport(report.situation(), report.background(), modelA, report.recommendations());
+        String sbarText = m.sbar();
+        if (sbarText != null && !modelA.equals(nz(report.assessment()))) {
+            sbarText = blank(report.assessment()) ? null : sbarText.replace(report.assessment(), modelA);
+        }
+        var m2 = withModelText(new app.domain.ModelAnswer(m.observation(), m.medication(), sbarText, m.observationRecord(), m.medicationRecord(), report2));
+        return new PatientCase(c.id(), c.title(), c.difficulty(), c.objectives(), c.reviewStatus(), c.source(), c.patient(), c.adr(),
+                c.riskTier(), c.orders(), c.regimenHistory(), c.lithiumLevel(), c.vitals(), c.observationLog(), c.safetyRounds(),
+                c.briefing(), c.sbarReference(), k2, m2, c.rawNotes(), c.task());
+    }
+
+    /** R 요소 하나를 '메모와 모범 R 행에 모두 있는 시각&낱말'로 줄인다. 그런 시각이나 낱말이 없으면 그대로 둔다 (검사기가 거부) */
+    static String shortenRecommendation(String e, String notes, String rows) {
+        int eq = e.indexOf('=');
+        if (eq <= 0) return e;
+        String syn = e.substring(eq + 1);
+        var mt = HHMM.matcher(syn);
+        String time = null;
+        while (mt.find()) {
+            if (notes.contains(mt.group()) && rows.contains(mt.group())) { time = mt.group(); break; }
+        }
+        if (time == null) return e;
+        java.util.LinkedHashSet<String> words = new java.util.LinkedHashSet<>();
+        for (String w : syn.split("[|&\\s]+")) {
+            String x = w.strip();
+            if (x.length() < 2 || HHMM.matcher(x).find() || COMMON_WORDS.contains(x)) continue;
+            String k = keyNorm(x);
+            if (notes.contains(k) && rows.contains(k)) words.add(x);
+        }
+        if (words.isEmpty()) return e;
+        return e.substring(0, eq) + "=" + time + "&" + String.join("|", words);
     }
 
     private static List<String> endings(List<String> elements, String notes, String quoted) {
@@ -797,7 +872,8 @@ public class CaseGenerator {
                 + "background 3개 이상(진단명, 입원 일수 예: 입원 N일=N일(patient.hospitalDay와 같은 N), 현재 정규 처방 약명 예: 현재 처방=아리피프라졸|aripiprazole), "
                 + "assessment 2개 이상이고 그중 하나는 재평가 수치(숫자 포함). 수치 요소의 동의어는 REASSESS 메모와 모범 SBAR에 실제로 쓴 수치 표기를 글자 그대로 쓰고, "
                 + "표기가 달라도 맞도록 여러 개 쓴다(예: 메모가 'VAS 8에서 2로'면 재평가 수치=8에서 2로|8→2|2로. 견본 수치를 베끼지 않고 이 케이스의 수치를 쓴다), "
-                + "recommendation 2개 이상(다음 근무 시간 안의 정규 투약이 있으면 그 시각과 약 예: 18:30 리튬 투약=18:30&리튬|lithium, 관찰 계획 예: 다음 근무 관찰=관찰). "
+                + "recommendation은 다음 근무 시간 안의 정규 투약이 있으면 2개 이상(그 시각과 약 예: 18:30 리튬 투약=18:30&리튬|lithium, 관찰 계획 예: 다음 근무 관찰=관찰), "
+                + "없으면 시각이 있는 관찰 계획 1~2개(예: 01:00 수면 관찰=01:00&수면). R 요소의 시각과 낱말은 다음 근무 전달 메모에 글자 그대로 쓴다. "
                 + "이 요소들은 메모에 있어야 하고, 모범 SBAR(sbarReport)도 나이·성별, 진단, 입원 일수, 정규 처방, 알레르기, 재평가 수치, 다음 투약 시각을 담은 문장으로 쓴다"
                 + "(예: B '28세 여성, 조현정동장애로 동의입원 14일차. 현재 처방 아리피프라졸 10mg PO 1일 1회, 탄산리튬 300mg PO 1일 3회. Penicillin 알레르기.').\n"
                 + RAW_NOTES_RULES
@@ -1031,7 +1107,18 @@ public class CaseGenerator {
                 + "관찰 수치(척도 점수·체중 등)를 새로 지어내지 않고, 관찰한 행동·말·시각을 그대로 쓴다. "
                 + "다음 정규 투약이 다음 근무 시간 밖(예: 다음 날)이면 R 행과 다음 근무 전달 메모에 그 투약을 쓰지 않고, "
                 + "다음 근무 시간 안의 관찰 계획 시각을 쓴다. "
-                + "sbarElements assessment의 숫자 요소는 투약 뒤 재확인 시각(HH:mm)이나 메모에 쓴 관찰 횟수·시간(예: 손 씻기 5회, 20분)으로 한다.\n";
+                + "sbarElements assessment 2개 중 하나는 반드시 투약 뒤 재확인(REASSESS 메모)의 시각을 쓴 재관찰 요소다"
+                + "(예: REASSESS 메모가 '22:00 재확인, 침상에 누워 있음'이면 \"재관찰=22:00&재확인|재관찰\"). 모범 SBAR A에도 그 시각과 '재확인'을 쓴다. "
+                + "척도 점수 같은 수치는 쓰지 않아도 된다.\n";
+    }
+
+    /** PRN 틀의 PRN 투약·재평가 시각 안내 (사건 35분 뒤 투약, 그 30분 뒤 재평가). 재평가 간격(20~60분)과 용량 불일치 실패를 줄인다 */
+    static String prnTiming(String eventTime) {
+        int t = Integer.parseInt(eventTime.substring(0, 2)) * 60 + Integer.parseInt(eventTime.substring(3));
+        String prn = String.format("%02d:%02d", ((t + 35) / 60) % 24, (t + 35) % 60);
+        String re = String.format("%02d:%02d", ((t + 65) / 60) % 24, (t + 65) % 60);
+        return "PRN 시각: 가라앉지 않아 PRN을 주면 PRN 투약 메모·medicationRecord.administeredTime은 " + prn + ", 재평가(REASSESS) 메모와 재평가 계획은 "
+                + re + "(투약 30분 뒤)로 쓴다. answerKey 투약 용량은 PRN 처방(orders의 PRN) 용량과 같은 값으로 쓴다.\n";
     }
 
     /** 다음 근무 시간에 정규 투약이 없는 예 (지시문 안내용) */
@@ -1116,9 +1203,10 @@ public class CaseGenerator {
                 .append(") 안의 시각만 쓴다(사건 시각 ").append(time).append("이 속한 내 근무 안의 시각, 이미 지난 투약 시각, 그 뒤의 시각은 쓰지 않는다). ")
                 .append("다음 근무 전달 메모에 쓰는 시각도 같다. ")
                 .append("다음 근무 시간 안에 정규 투약 시각이 없으면(예: ").append(noMedExample(plannedShift))
-                .append(") 투약을 R 행·R 요소·다음 근무 전달 메모에 쓰지 않고, sbarElements recommendation 2개를 모두 그 시간 안의 관찰 계획")
-                .append("(시각 포함, 서로 다른 시각·내용, 예: 'HH:mm 수면 관찰', 'HH:mm 라운딩 때 상태 확인')으로 쓴다.\n");
+                .append(") 투약을 R 행·R 요소·다음 근무 전달 메모에 쓰지 않고, sbarElements recommendation은 그 시간 안의 관찰 계획 1~2개")
+                .append("(각각 시각 포함, 예: \"01:00 수면 관찰=01:00&수면\")로 쓴다. 그 시각과 낱말은 다음 근무 전달(NEXT_SHIFT) 메모와 모범 R 행에 글자 그대로 쓴다.\n");
         if (med != null) sb.append(observationFrame(plannedMedTime)).append(med.drugText());
+        else if (plannedDx != null && !plannedDx.prn().isEmpty()) sb.append(prnTiming(time));
         if (plannedSituation != null) {
             sb.append("상황 유형: ").append(plannedSituation.name()).append(plannedSituation.recovery() ? " (진단은 그대로, 회복기 환자)" : "")
                     .append(". 장면: ").append(plannedSituation.scene()).append(". ")

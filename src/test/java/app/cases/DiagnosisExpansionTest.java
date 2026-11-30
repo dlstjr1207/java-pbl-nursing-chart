@@ -264,6 +264,59 @@ class DiagnosisExpansionTest {
         assertTrue(V.checkDiagnosis(one, DX).stream().noneMatch(x -> x.contains("정규약을 1개만")));
     }
 
+    /** 관찰 중심 틀 합성 케이스: PRN 메모 → 정규 투약(MED) 메모, PRN 처방 없이 Sertraline 08:30만 (Day 근무라 다음 근무에 정규 투약 없음) */
+    private static PatientCase observationCase(List<String> assessment, List<String> recommendation) {
+        List<RawNote> notes = new ArrayList<>();
+        for (RawNote n : PC01.rawNotes()) notes.add(RawNote.PRN.equals(n.kind()) ? n.withKind(RawNote.MED) : n);
+        var s = PC01.answerKey().sbarElements();
+        var key = new app.domain.AnswerKey(PC01.answerKey().observationElements(), PC01.answerKey().medicationElements(),
+                new app.domain.SbarElements(s.situation(), s.background(), assessment, recommendation));
+        return withKey(withNotes(withOrders(withDiagnosis(PC01, "주요우울장애"), List.of(reg("Sertraline", "50", "08:30"))), notes), key);
+    }
+
+    @Test
+    void 관찰_중심_틀은_시각이_적힌_재관찰도_A_재평가_요소로_인정한다() {
+        PatientCase timed = observationCase(List.of("재관찰=10:00&재평가", "재평가 뒤 상태=쉬는"), List.of("16:00 관찰=관찰"));
+        assertTrue(CaseValidator.observationFrame(timed));
+        assertTrue(V.check(timed).stream().noneMatch(x -> x.contains("SBAR A 요소에")), V.check(timed).toString());
+        PatientCase none = observationCase(List.of("재평가 뒤 상태=쉬는", "자리=의자"), List.of("16:00 관찰=관찰"));
+        assertTrue(V.check(none).stream().anyMatch(x -> x.contains("재관찰 시각(HH:mm)")), V.check(none).toString());
+        // PRN 틀(PC-01)은 그대로 재평가 수치를 요구한다
+        assertFalse(CaseValidator.observationFrame(PC01));
+    }
+
+    @Test
+    void 다음_근무에_정규_투약이_없으면_R_요소는_시각이_있는_관찰_계획_1개로도_된다() {
+        PatientCase one = observationCase(List.of("재관찰=10:00&재평가", "재평가 뒤 상태=쉬는"), List.of("16:00 관찰=관찰"));
+        assertTrue(V.check(one).stream().noneMatch(x -> x.contains("recommendation(R) 요소가")), V.check(one).toString());
+        PatientCase noTime = observationCase(List.of("재관찰=10:00&재평가", "재평가 뒤 상태=쉬는"), List.of("다음 근무 관찰=관찰"));
+        assertTrue(V.check(noTime).stream().anyMatch(x -> x.contains("시각(HH:mm)이 든 관찰 계획이 없음")), V.check(noTime).toString());
+        // 다음 근무에 정규 투약(PC-01 리튬 18:30)이 있으면 2개 이상 그대로
+        var s = PC01.answerKey().sbarElements();
+        PatientCase pc = withKey(PC01, new app.domain.AnswerKey(PC01.answerKey().observationElements(), PC01.answerKey().medicationElements(),
+                new app.domain.SbarElements(s.situation(), s.background(), s.assessment(), List.of(s.recommendation().get(0)))));
+        assertTrue(V.check(pc).stream().anyMatch(x -> x.contains("recommendation(R) 요소가 1개뿐임")), V.check(pc).toString());
+    }
+
+    @Test
+    void 관찰_중심_틀의_A에_숫자_요소가_없으면_재확인_메모_시각으로_채운다() {
+        PatientCase none = observationCase(List.of("재평가 뒤 상태=쉬는", "자리=의자"), List.of("16:00 관찰=관찰"));
+        PatientCase fixed = CaseGenerator.repairSbarKey(none);
+        assertTrue(fixed.answerKey().sbarElements().assessment().contains("재관찰 시각=10:00"), fixed.answerKey().sbarElements().toString());
+        assertTrue(fixed.modelAnswer().sbarReport().assessment().contains("10:00"), fixed.modelAnswer().sbarReport().assessment());
+        assertTrue(V.check(fixed).stream().noneMatch(x -> x.contains("SBAR A 요소에")), V.check(fixed).toString());
+        // PRN 틀(PC-01)은 바꾸지 않는다
+        assertEquals(PC01.answerKey(), CaseGenerator.repairSbarKey(PC01).answerKey());
+    }
+
+    @Test
+    void 메모에_없는_R_요소는_메모와_모범_R_행에_있는_시각과_낱말로_줄인다() {
+        String notes = "01:00라운딩때수면상태살핌", rows = "01:00수면상태관찰";
+        assertEquals("01:00 상태 확인=01:00&상태", CaseGenerator.shortenRecommendation("01:00 상태 확인=01:00 상태 확인", notes, rows));
+        // 시각이 메모에 없으면 그대로 둔다 (검사기가 거부)
+        assertEquals("02:00 상태 확인=02:00 상태 확인", CaseGenerator.shortenRecommendation("02:00 상태 확인=02:00 상태 확인", notes, rows));
+    }
+
     private static List<String> orderProblems(Medication m) {
         return V.check(withOrders(PC01, List.of(m, prn("Lorazepam", "1"))));
     }
