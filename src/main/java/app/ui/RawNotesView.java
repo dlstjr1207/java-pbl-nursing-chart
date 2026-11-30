@@ -12,6 +12,8 @@ import javax.swing.JTextArea;
 public final class RawNotesView {
     public static final String NOTES_TITLE = "근무 중 메모 (원자료) · 필요한 사실만 골라 기록하세요";
     public static final String BRIEFING_TITLE = "상황 브리핑 (과제)";
+    /** 메모 위에 항상 붙이는 안내 (D40). PC-01과 AI 환자 모두. 메모를 섞는 것은 필요한 메모를 골라내는 연습이다 */
+    public static final String ORDER_NOTICE = "※ 메모는 적어 둔 순서대로가 아니라 섞여 있고, 이번 일과 관계없는 메모도 있습니다.";
 
     private RawNotesView() {
     }
@@ -27,6 +29,7 @@ public final class RawNotesView {
         if (!c.hasRawNotes()) return c.briefing() == null ? "" : c.briefing();
         StringBuilder sb = new StringBuilder();
         if (c.task() != null && !c.task().isBlank()) sb.append(c.task().trim()).append("\n\n");
+        sb.append(ORDER_NOTICE).append("\n\n");
         for (RawNote n : c.rawNotes()) {
             if (n == null) continue;
             sb.append("• ").append(n.time() == null ? "--:--" : n.time()).append("  ").append(n.text() == null ? "" : n.text())

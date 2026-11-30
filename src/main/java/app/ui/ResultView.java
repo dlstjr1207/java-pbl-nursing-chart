@@ -117,7 +117,9 @@ public class ResultView {
         }
         List<String> recs = new ArrayList<>();
         for (SbarRecommendation x : r.recommendations()) {
-            String t = ((x.time() == null ? "" : x.time().strip()) + " " + (x.intervention() == null ? "" : x.intervention().strip())).strip();
+            // 중재 글이 같은 시각으로 시작하면 한 번만 쓴다 ("18:30 18:30 탄산리튬" 방지, D40)
+            String body = x.intervention() == null ? "" : SbarRecommendation.withoutLeadingTime(x.time(), x.intervention()).strip();
+            String t = ((x.time() == null ? "" : x.time().strip()) + " " + body).strip();
             // R 행끼리 쉼표로 이으므로 행 끝 마침표는 뗀다 ("바랍니다., 23:30" 방지). 마지막에 한 번 붙인다
             t = t.replaceAll("[.。]+$", "").strip();
             if (!t.isEmpty()) recs.add(t);
@@ -176,7 +178,7 @@ public class ResultView {
             sb.append("S: ").append(r.situation()).append("\nB: ").append(r.background())
                     .append("\nA: ").append(r.assessment()).append('\n');
             for (SbarRecommendation x : r.recommendations()) {
-                sb.append("R: ").append(x.time()).append(' ').append(x.intervention()).append('\n');
+                sb.append("R: ").append(x.time()).append(' ').append(SbarRecommendation.withoutLeadingTime(x.time(), x.intervention())).append('\n');
             }
             sb.append("서명: ").append(sign).append('\n');
             sb.append("\n[실제 인계 기록 형태]\n").append(handoffParagraph(r)).append(" (서명: ").append(sign).append(")\n")
