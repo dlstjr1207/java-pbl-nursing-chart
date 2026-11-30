@@ -413,19 +413,79 @@ public class CaseGenerator {
         String rows = keyNorm(rowsText.toString());
         List<String> rec = new ArrayList<>();
         for (String e : sb.recommendation()) {
+            // 견본 자리 표시를 '없음'으로 채운 빈 요소(예: 'HH:mm 정규 투약=없음')는 뺀다. 남은 요소 수는 검사기가 본다
+            if (emptyElement(e)) continue;
             rec.add(e == null || app.scoring.ElementPattern.parse(e).foundIn(rel.toString()) ? e : shortenRecommendation(e, notes, rows));
+        }
+        // 3) 다음 근무 시간 안에 정규 투약이 있는데 R에 그 요소가 없으면, 처방의 그 시각과 메모에 쓴 약 이름으로 요소를 더한다
+        //    (메모에 그 시각과 약 이름이 있을 때만. 모범 R 행에 그 시각 행이 없으면 '약 이름 투약 확인' 행을 더한다)
+        List<app.domain.SbarRecommendation> rowsList = new ArrayList<>(report.recommendations());
+        app.domain.Shift sh = CaseValidator.taskShift(c.task());
+        if (sh != null) {
+            AllowedDrugs allowed = AllowedDrugs.load();
+            List<String> allNames = new ArrayList<>();
+            List<app.domain.Medication> nextOrders = new ArrayList<>();
+            for (app.domain.Medication o : c.orders()) {
+                if (o == null || o.type() != app.domain.OrderType.REGULAR || o.drugName() == null) continue;
+                allNames.addAll(drugNamesOf(o.drugName(), allowed));
+                if (o.scheduleTimes().stream().anyMatch(t -> t != null && HHMM.matcher(t).matches() && CaseValidator.inNextShift(sh, t))) nextOrders.add(o);
+            }
+            boolean hasMed = rec.stream().anyMatch(e -> e != null && HHMM.matcher(e.substring(e.indexOf('=') + 1)).find()
+                    && allNames.stream().anyMatch(n -> keyNorm(e.substring(e.indexOf('=') + 1)).contains(keyNorm(n))));
+            outer:
+            for (app.domain.Medication o : hasMed ? List.<app.domain.Medication>of() : nextOrders) {
+                List<String> names = drugNamesOf(o.drugName(), allowed).stream().filter(n -> notes.contains(keyNorm(n))).toList();
+                if (names.isEmpty()) continue;
+                for (String t : o.scheduleTimes()) {
+                    if (t == null || !HHMM.matcher(t).matches() || !CaseValidator.inNextShift(sh, t) || !notes.contains(t)) continue;
+                    rec.add(0, t + " 정규 투약=" + t + "&" + String.join("|", names));
+                    boolean rowHas = rowsList.stream().anyMatch(x -> x != null && t.equals(x.time())
+                            && names.stream().anyMatch(n -> keyNorm(nz(x.intervention())).contains(keyNorm(n))));
+                    if (!rowHas) rowsList.add(new app.domain.SbarRecommendation(t, names.get(0) + " 투약 확인"));
+                    break outer;
+                }
+            }
         }
         var sb2 = new app.domain.SbarElements(sb.situation(), sb.background(), assessment, rec);
         var k2 = new app.domain.AnswerKey(c.answerKey().observationElements(), c.answerKey().medicationElements(), sb2);
-        var report2 = new app.domain.SbarReport(report.situation(), report.background(), modelA, report.recommendations());
-        String sbarText = m.sbar();
-        if (sbarText != null && !modelA.equals(nz(report.assessment()))) {
-            sbarText = blank(report.assessment()) ? null : sbarText.replace(report.assessment(), modelA);
-        }
-        var m2 = withModelText(new app.domain.ModelAnswer(m.observation(), m.medication(), sbarText, m.observationRecord(), m.medicationRecord(), report2));
+        // 4) 모범 SBAR 글에 옮겨 적힌 정답 키 기호(| &)는 문장 표기로 바꾼다 (형식 정리)
+        List<app.domain.SbarRecommendation> plainRows = new ArrayList<>();
+        for (var x : rowsList) plainRows.add(x == null ? null : new app.domain.SbarRecommendation(x.time(), plainKeySymbols(x.intervention())));
+        var report2 = new app.domain.SbarReport(plainKeySymbols(report.situation()), plainKeySymbols(report.background()),
+                plainKeySymbols(modelA), plainRows);
+        // 모범 SBAR 문장은 구조화된 SBAR에서 다시 만든다
+        var m2 = withModelText(new app.domain.ModelAnswer(m.observation(), m.medication(), null, m.observationRecord(), m.medicationRecord(), report2));
         return new PatientCase(c.id(), c.title(), c.difficulty(), c.objectives(), c.reviewStatus(), c.source(), c.patient(), c.adr(),
                 c.riskTier(), c.orders(), c.regimenHistory(), c.lithiumLevel(), c.vitals(), c.observationLog(), c.safetyRounds(),
                 c.briefing(), c.sbarReference(), k2, m2, c.rawNotes(), c.task());
+    }
+
+    /** 처방 약명과 허용 약물 목록의 이름·별칭 (괄호 안 한글 이름 포함) */
+    static List<String> drugNamesOf(String drugName, AllowedDrugs allowed) {
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        allowed.find(drugName).ifPresent(d -> { out.addAll(d.aliases()); out.add(d.name()); });
+        var paren = java.util.regex.Pattern.compile("\\(([^)]+)\\)").matcher(drugName);
+        while (paren.find()) out.add(paren.group(1).strip());
+        out.add(drugName.replaceAll("\\(.*\\)", "").strip());
+        out.removeIf(x -> x.length() < 2);
+        return new ArrayList<>(out);
+    }
+
+    /** 모범 글의 정답 키 기호: '&'는 띄어쓰기, '|'는 '/'로 */
+    static String plainKeySymbols(String s) {
+        return s == null ? null : s.replace("&", " ").replace("|", "/").replaceAll(" {2,}", " ");
+    }
+
+    /** 동의어가 '없음'·'해당 없음'·'-' 같은 빈 표시뿐인 요소 (견본 자리 표시를 채우지 못한 것) */
+    static boolean emptyElement(String e) {
+        if (e == null) return false;
+        int eq = e.indexOf('=');
+        if (eq < 0) return false;
+        for (String g : e.substring(eq + 1).split("[|&]")) {
+            String x = g.replaceAll("\\s+", "").toLowerCase(java.util.Locale.ROOT);
+            if (!(x.isEmpty() || x.equals("없음") || x.equals("해당없음") || x.equals("-") || x.equals("n/a") || x.equals("hh:mm"))) return false;
+        }
+        return true;
     }
 
     /** R 요소 하나를 '메모와 모범 R 행에 모두 있는 시각&낱말'로 줄인다. 그런 시각이나 낱말이 없으면 그대로 둔다 (검사기가 거부) */
@@ -1204,7 +1264,7 @@ public class CaseGenerator {
                 .append("다음 근무 전달 메모에 쓰는 시각도 같다. ")
                 .append("다음 근무 시간 안에 정규 투약 시각이 없으면(예: ").append(noMedExample(plannedShift))
                 .append(") 투약을 R 행·R 요소·다음 근무 전달 메모에 쓰지 않고, sbarElements recommendation은 그 시간 안의 관찰 계획 1~2개")
-                .append("(각각 시각 포함, 예: \"01:00 수면 관찰=01:00&수면\")로 쓴다. 그 시각과 낱말은 다음 근무 전달(NEXT_SHIFT) 메모와 모범 R 행에 글자 그대로 쓴다.\n");
+                .append("(각각 시각 포함, 예: \"01:00 수면 관찰=01:00&수면\")로 쓴다. 견본의 'HH:mm 정규 투약' 요소는 빼고 '없음' 같은 빈 요소를 쓰지 않는다. 그 시각과 낱말은 다음 근무 전달(NEXT_SHIFT) 메모와 모범 R 행에 글자 그대로 쓴다.\n");
         if (med != null) sb.append(observationFrame(plannedMedTime)).append(med.drugText());
         else if (plannedDx != null && !plannedDx.prn().isEmpty()) sb.append(prnTiming(time));
         if (plannedSituation != null) {

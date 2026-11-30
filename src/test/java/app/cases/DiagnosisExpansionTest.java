@@ -310,6 +310,37 @@ class DiagnosisExpansionTest {
     }
 
     @Test
+    void 견본_자리_표시를_없음으로_채운_R_요소는_뺀다() {
+        PatientCase c = observationCase(List.of("재관찰=10:00&재평가", "재평가 뒤 상태=쉬는"), List.of("HH:mm 정규 투약=없음", "18:30 관찰=18:30&관찰"));
+        PatientCase fixed = CaseGenerator.repairSbarKey(c);
+        assertEquals(List.of("18:30 관찰=18:30&관찰"), fixed.answerKey().sbarElements().recommendation());
+        assertTrue(V.check(fixed).stream().noneMatch(x -> x.contains("SBAR R")), V.check(fixed).toString());
+        assertFalse(CaseGenerator.emptyElement("16:00 관찰=관찰"));
+        assertTrue(CaseGenerator.emptyElement("다음 투약=해당 없음"));
+    }
+
+    @Test
+    void 다음_근무_정규_투약_요소가_빠지면_처방_시각과_메모의_약_이름으로_채우고_모범_글의_키_기호를_뗀다() {
+        var s = PC01.answerKey().sbarElements();
+        var key = new app.domain.AnswerKey(PC01.answerKey().observationElements(), PC01.answerKey().medicationElements(),
+                new app.domain.SbarElements(s.situation(), s.background(), s.assessment(), List.of("HH:mm 정규 투약=없음", "다음 근무 관찰=관찰")));
+        var m = PC01.modelAnswer();
+        var b = m.sbarReport();
+        var rows = List.of(new app.domain.SbarRecommendation("16:00", "불안·초조 다시 오는지 관찰&기록"));
+        var m2 = new app.domain.ModelAnswer(m.observation(), m.medication(), null, m.observationRecord(), m.medicationRecord(),
+                new app.domain.SbarReport(b.situation(), b.background(), b.assessment(), rows));
+        PatientCase broken = withModel(withKey(PC01, key), m2);
+        assertTrue(V.check(broken).stream().anyMatch(x -> x.contains("다음 시각 정규 투약")), V.check(broken).toString());
+        PatientCase fixed = CaseGenerator.repairSbarKey(broken);
+        var rec = fixed.answerKey().sbarElements().recommendation();
+        assertTrue(rec.get(0).startsWith("18:30 정규 투약=18:30&"), rec.toString());
+        assertEquals(2, rec.size(), rec.toString());
+        List<String> p = V.check(fixed);
+        assertTrue(p.stream().noneMatch(x -> x.contains("SBAR R") || x.contains("정답 키 기호")), p.toString());
+        assertEquals(List.of(), CaseGenerator.modelScoreProblems(fixed));
+    }
+
+    @Test
     void 메모에_없는_R_요소는_메모와_모범_R_행에_있는_시각과_낱말로_줄인다() {
         String notes = "01:00라운딩때수면상태살핌", rows = "01:00수면상태관찰";
         assertEquals("01:00 상태 확인=01:00&상태", CaseGenerator.shortenRecommendation("01:00 상태 확인=01:00 상태 확인", notes, rows));
