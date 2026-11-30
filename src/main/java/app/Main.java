@@ -100,7 +100,9 @@ public class Main {
             state.setAiNotice(aiConnection.connect()); // 키 파일 또는 꺼짐: 네트워크를 쓰지 않는다
         }
         CaseGenerator generator = new CaseGenerator(ai, new CaseValidator(AllowedDrugs.load()),
-                new CaseLoader(), CaseGenerator.DEFAULT_MAX_ATTEMPTS);
+                new CaseLoader(), CaseGenerator.DEFAULT_MAX_ATTEMPTS)
+                // 시도마다 걸린 시간·응답 길이·불합격 이유를 남긴다 (D41, 키·지시문 원문은 남기지 않음)
+                .withLog(app.cases.GenerationLog.file(dataDir.resolve("logs").resolve("case-generation.log")));
         // 개인 메인의 평가지표·과거 기록은 로그인한 사용자의 기록만 조회한다.
         // AI로 만든 환자는 사용자별 파일로 저장해 개인 메인 '내가 만든 AI 환자'에서 다시 연다 (D40, DB 모드도 같은 파일 방식)
         app.storage.GeneratedCaseStore savedCases = new app.storage.GeneratedCaseStore(dataDir.resolve(app.storage.GeneratedCaseStore.DIR_NAME));

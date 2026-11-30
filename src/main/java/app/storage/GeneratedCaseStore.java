@@ -26,11 +26,17 @@ public class GeneratedCaseStore {
     /** 폴더·파일 이름으로 쓸 수 있는 글자 (경로 밖으로 나가지 않게) */
     private static final Pattern SAFE = Pattern.compile("[A-Za-z0-9_-]{1,64}");
 
-    /** 저장한 AI 환자 한 명. 목록에는 이름·진단·케이스ID·만든 시각을 보인다. */
-    public record Saved(String caseId, String patientName, String diagnosis, LocalDateTime createdAt, PatientCase patientCase) {}
+    /**
+     * 저장한 AI 환자 한 명. 목록에는 이름·진단·케이스ID·만든 시각을 보인다.
+     *
+     * @param situationId 생성할 때 고른 상황 유형 (D41, 예전 파일은 null)
+     * @param started     실습을 시작했는지 (미리 만든 환자는 처음에 false, 예전 파일은 true)
+     */
+    public record Saved(String caseId, String patientName, String diagnosis, LocalDateTime createdAt, PatientCase patientCase,
+                        String situationId, boolean started) {}
 
-    /** 파일 내용: 만든 시각과 케이스 원문 */
-    private record FileBody(LocalDateTime createdAt, PatientCase patientCase) {}
+    /** 파일 내용: 만든 시각, 케이스 원문, 상황 유형, 시작 여부(없으면 시작한 것으로 본다) */
+    private record FileBody(LocalDateTime createdAt, PatientCase patientCase, String situationId, Boolean started) {}
 
     private final Path baseDir;
 
@@ -51,9 +57,41 @@ public class GeneratedCaseStore {
      * AI 생성 케이스를 저장한다. AI 생성 케이스가 아니거나(PC-01로 돌아간 경우 등) ID가 이상하면 저장하지 않고 false.
      */
     public boolean save(String loginId, PatientCase c, LocalDateTime createdAt) {
+        return save(loginId, c, createdAt, null, true);
+    }
+
+    /**
+     * 상황 유형과 시작 여부를 함께 저장한다 (D41). 미리 만든 환자는 started=false로 저장해 두었다가 열 때 true로 바꾼다.
+     */
+    public boolean save(String loginId, PatientCase c, LocalDateTime createdAt, String situationId, boolean started) {
         if (c == null || c.source() != CaseSource.AI_GENERATED || !safe(loginId) || !safe(c.id())) return false;
-        JsonFileStore.write(dir(loginId).resolve(c.id() + ".json"), new FileBody(createdAt, c));
+        JsonFileStore.write(dir(loginId).resolve(c.id() + ".json"), new FileBody(createdAt, c, situationId, started));
         return true;
+    }
+
+    /** 실습을 시작한 것으로 표시한다 (미리 만든 환자를 열었을 때). 파일이 없으면 false. */
+    public boolean markStarted(String loginId, String caseId) {
+        if (!safe(loginId) || !safe(caseId)) return false;
+        Path f = dir(loginId).resolve(caseId + ".json");
+        try {
+            FileBody b = JsonFileStore.read(f, FileBody.class);
+            if (b == null || b.patientCase() == null) return false;
+            if (!Boolean.FALSE.equals(b.started())) return true;
+            JsonFileStore.write(f, new FileBody(b.createdAt(), b.patientCase(), b.situationId(), true));
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** 아직 시작하지 않은(미리 만든) AI 환자 중 가장 최근 것 */
+    public Optional<Saved> firstUnstarted(String loginId) {
+        return list(loginId).stream().filter(s -> !s.started()).findFirst();
+    }
+
+    /** 같은 사용자의 최근 n명 (상황 유형 회피·반복 검사용, 최근 것이 앞) */
+    public List<Saved> recent(String loginId, int n) {
+        return list(loginId).stream().limit(n).toList();
     }
 
     /** 이 사용자가 만든 AI 환자 목록 (최근 것이 위). 읽지 못하는 파일은 건너뛴다. */
@@ -97,10 +135,10 @@ public class GeneratedCaseStore {
         try {
             FileBody b = JsonFileStore.read(f, FileBody.class);
             if (b == null || b.patientCase() == null || b.patientCase().source() != CaseSource.AI_GENERATED) return Optional.empty();
-            PatientCase c = b.patientCase();
+            PatientCase c = app.ai.AiText.cleanCase(b.patientCase()); // 보일 때만 LaTeX·마크다운 표시를 뗀다 (D41)
             String name = c.patient() == null ? "-" : c.patient().name();
             String dx = c.patient() == null ? "-" : c.patient().diagnosis();
-            return Optional.of(new Saved(c.id(), name, dx, b.createdAt(), c));
+            return Optional.of(new Saved(c.id(), name, dx, b.createdAt(), c, b.situationId(), !Boolean.FALSE.equals(b.started())));
         } catch (RuntimeException e) {
             return Optional.empty(); // 깨진 파일은 목록에서 뺀다
         }

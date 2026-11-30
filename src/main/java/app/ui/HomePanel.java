@@ -26,6 +26,8 @@ public class HomePanel extends JPanel implements Reloadable {
     /** AI 생성 버튼과 꺼짐 이유 (AI 서버 주소를 바꾸면 reload에서 다시 맞춘다) */
     private final JButton aiButton = new JButton("AI로 새 케이스 생성");
     private final JLabel aiReason = new JLabel(" ");
+    /** "AI 환자 준비 중" 표시 (미리 만들기, D41) */
+    private final JLabel preparingLabel = new JLabel(" ");
     private boolean generating;
     private final Supplier<ResultView> resultViewSupplier;
     private final JTextArea metricsArea = new JTextArea(5, 40);
@@ -78,6 +80,14 @@ public class HomePanel extends JPanel implements Reloadable {
         ai.setEnabled(controller.aiGenerationAvailable());
         // AI 호출은 수 초~수십 초가 걸릴 수 있어 SwingWorker로 백그라운드에서 실행한다.
         ai.addActionListener(e -> {
+            // 미리 만들어 둔 환자가 있으면 기다리지 않고 바로 시작한다 (D41)
+            if (controller.hasPrepared()) {
+                String error = controller.startPrepared();
+                messageLabel.setForeground(error == null ? Theme.BLUE : new Color(0xB91C1C));
+                messageLabel.setText(error == null ? HomeController.PREPARED_START : error);
+                onChanged.run();
+                return;
+            }
             start.setEnabled(false);
             ai.setEnabled(false);
             generating = true;
@@ -112,15 +122,39 @@ public class HomePanel extends JPanel implements Reloadable {
         });
         area.add(ai);
         area.add(aiReason);
+        preparingLabel.setName("preparing");
+        preparingLabel.setForeground(Theme.BLUE);
+        area.add(preparingLabel);
         refreshAiButton();
         return area;
     }
 
     /** AI 생성 버튼과 이유 문구를 지금 AI 상태에 맞춘다. */
     public void refreshAiButton() {
-        if (!generating) aiButton.setEnabled(controller.aiGenerationAvailable());
+        // 로그인 뒤 AI가 켜져 있으면 1명을 미리 만든다 (아직 시작하지 않은 AI 환자가 있으면 만들지 않음, D41)
+        if (controller.startPrefetch(() -> javax.swing.SwingUtilities.invokeLater(this::afterPrefetch))) refreshSaved();
+        boolean preparing = controller.preparing();
+        if (!generating) aiButton.setEnabled(controller.aiGenerationAvailable() && !preparing);
+        aiButton.setText(preparing ? "AI 환자 준비 중…" : controller.hasPrepared()
+                ? "AI로 새 케이스 생성 (미리 만든 환자로 바로 시작)" : "AI로 새 케이스 생성");
         aiReason.setText(controller.aiGenerationAvailable() ? " " : controller.aiGenerationReason());
+        preparingLabel.setText(preparing ? HomeController.PREPARING_TEXT : " ");
     }
+
+    /** 미리 만들기가 끝났을 때 (화면 스레드) */
+    private void afterPrefetch() {
+        refreshSaved();
+        boolean preparing = controller.preparing();
+        if (!generating) aiButton.setEnabled(controller.aiGenerationAvailable() && !preparing);
+        aiButton.setText(controller.hasPrepared() ? "AI로 새 케이스 생성 (미리 만든 환자로 바로 시작)" : "AI로 새 케이스 생성");
+        preparingLabel.setText(preparing ? HomeController.PREPARING_TEXT : " ");
+    }
+
+    /** 준비 중 표시 문구 (테스트용) */
+    String preparingText() { return preparingLabel.getText(); }
+
+    /** AI 생성 버튼 (테스트용) */
+    JButton aiButton() { return aiButton; }
 
     /** '내가 만든 AI 환자' 영역: 최근 것이 위. 누르면 그 환자로 새 실습, 지우기는 확인 뒤 파일만 지운다. */
     private JPanel buildSavedArea() {

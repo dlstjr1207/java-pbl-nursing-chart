@@ -569,7 +569,7 @@ public class CaseValidator {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("…|\\.\\.\\.").matcher(speech);
         while (m.find()) pauses++;
         if (pauses < 2) p.add("rawNotes 환자 말이 정리돼 있음: 말 끊김(…)이 2번 이상 필요 (현재 " + pauses + "번)");
-        if (!repeated) p.add("rawNotes 환자 말이 정리돼 있음: 같은 낱말을 되풀이하는 말이 필요 (예: \"계속, 계속 봐요\")");
+        if (!repeated) p.add("rawNotes 환자 말이 정리돼 있음: 같은 낱말을 되풀이하는 말이 필요 (같은 낱말을 한 환자 말 안에서 2~3번)");
     }
 
     /** 메모 하나의 환자 말 안에서 같은 낱말(2글자 이상)이 두 번 이상 나오는지. */
@@ -1031,5 +1031,75 @@ public class CaseValidator {
 
     private static boolean blank(String s) {
         return s == null || s.isBlank();
+    }
+
+    // ---- 반복 검사 (D41): 최근 케이스와 행동 낱말·환자 말이 많이 겹치면 거부 ----
+
+    /** 행동 낱말이 이만큼(작은 쪽 기준 비율) 겹치면 반복으로 본다 */
+    static final double BEHAVIOR_OVERLAP = 0.5;
+    /** 환자 말 낱말이 이만큼(자카드 비율) 겹치면 반복으로 본다 */
+    static final double SPEECH_OVERLAP = 0.4;
+
+    /**
+     * 최근 케이스(같은 사용자가 최근에 만든 것)와 비교해 관찰 행동 낱말(정답 키 '행동' 동의어)이나 환자 말(관련 메모의 따옴표 안)이
+     * 많이 겹치면 문제로 알린다. 겹침 기준: 행동 동의어는 작은 쪽의 절반 이상, 환자 말 낱말(2글자 이상)은 자카드 0.4 이상.
+     */
+    public static List<String> repetitionProblems(PatientCase c, List<PatientCase> recent) {
+        List<String> out = new ArrayList<>();
+        if (c == null || recent == null) return out;
+        java.util.Set<String> act = behaviorWords(c);
+        java.util.Set<String> said = speechWords(c);
+        for (PatientCase r : recent) {
+            if (r == null) continue;
+            java.util.Set<String> act2 = behaviorWords(r);
+            java.util.Set<String> common = new java.util.TreeSet<>(act);
+            common.retainAll(act2);
+            int smaller = Math.min(act.size(), act2.size());
+            if (smaller > 0 && !common.isEmpty() && common.size() >= BEHAVIOR_OVERLAP * smaller) {
+                out.add("반복: 관찰 행동 낱말(" + String.join(", ", common) + ")이 최근 케이스와 겹침 — 고치는 법: 이번 상황 유형에 맞는 "
+                        + "다른 행동을 메모·정답 키 '행동'·모범 관찰에 쓴다");
+                break;
+            }
+        }
+        for (PatientCase r : recent) {
+            if (r == null) continue;
+            java.util.Set<String> said2 = speechWords(r);
+            java.util.Set<String> union = new java.util.HashSet<>(said);
+            union.addAll(said2);
+            java.util.Set<String> common = new java.util.TreeSet<>(said);
+            common.retainAll(said2);
+            if (!union.isEmpty() && (double) common.size() / union.size() >= SPEECH_OVERLAP) {
+                out.add("반복: 환자 말이 최근 케이스와 많이 겹침(" + String.join(", ", common.stream().limit(5).toList())
+                        + ") — 고치는 법: 이번 상황 유형에 맞는 새 환자 말을 메모·정답 키 '발언 인용'·모범 기록에 쓴다");
+                break;
+            }
+        }
+        return out;
+    }
+
+    /** 정답 키 '행동' 요소의 동의어 (공백 없앰) */
+    static java.util.Set<String> behaviorWords(PatientCase c) {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        if (c.answerKey() == null || c.answerKey().observationElements() == null) return out;
+        for (String e : c.answerKey().observationElements()) {
+            if (e == null || !e.startsWith("행동=")) continue;
+            for (String w : e.substring(3).split("[|&]")) {
+                String t = squash(w);
+                if (!t.isEmpty()) out.add(t);
+            }
+        }
+        return out;
+    }
+
+    /** 관련 메모의 따옴표 안 환자 말 낱말 (2글자 이상) */
+    static java.util.Set<String> speechWords(PatientCase c) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (app.domain.RawNote n : c.rawNotes()) {
+            if (n == null || n.irrelevant() || n.text() == null) continue;
+            for (String w : quoted(n.text()).split("[^\\p{L}\\p{N}]+")) {
+                if (w.length() >= 2) out.add(w);
+            }
+        }
+        return out;
     }
 }

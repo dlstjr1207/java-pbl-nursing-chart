@@ -30,12 +30,12 @@ import org.junit.jupiter.api.io.TempDir;
 /** T-31: CaseGenerator 검증 (S9). 실제 AI를 호출하지 않고 가짜 응답만 쓴다. 약물·값은 합성이다. */
 class CaseGeneratorTest {
 
-    private static final AiConfig ON = new AiConfig("test", "fake-key", "fake-model", "http://fake.local/v1");
-    private static final AllowedDrugs ALLOWED = AllowedDrugs.load(
+    static final AiConfig ON = new AiConfig("test", "fake-key", "fake-model", "http://fake.local/v1");
+    static final AllowedDrugs ALLOWED = AllowedDrugs.load(
             CaseGeneratorTest.class.getClassLoader(), "cases/allowed-drugs-test.json");
 
     /** 준비한 응답을 차례로 돌려주는 가짜 전송 (다 쓰면 마지막 응답 반복) */
-    private static final class Fake implements AiTransport {
+    static final class Fake implements AiTransport {
         final List<String> contents = new ArrayList<>();
         final List<String> prompts = new ArrayList<>();
         boolean fail;
@@ -66,7 +66,7 @@ class CaseGeneratorTest {
      * 합성 생성 응답. 정답 키(장소·발언·투약)와 브리핑이 맞고, 구조화된 모범 기록이 자기 정답 키로 100점이다.
      * 약명은 한글(테스트약A)·영어(TestDrugA) 둘 다, 경로는 PO|경구.
      */
-    private static String caseJson(String drug, String dose) {
+    static String caseJson(String drug, String dose) {
         return """
             {"id":"GEN-1","title":"합성 생성","source":"FIXED",
              "patient":{"name":"가상환자","age":35,"room":"합성-1호","diagnosis":"합성 진단","admissionDate":"2026-10-11","hospitalDay":10},
@@ -100,9 +100,9 @@ class CaseGeneratorTest {
             """.formatted(drug, dose);
     }
 
-    private static CaseGenerator generator(AiConfig cfg, Fake f, AllowedDrugs allowed, int max) {
+    static CaseGenerator generator(AiConfig cfg, Fake f, AllowedDrugs allowed, int max) {
         return new CaseGenerator(new AiClient(cfg, f), new CaseValidator(allowed),
-                new CaseLoader(CaseGeneratorTest.class.getClassLoader()), max);
+                new CaseLoader(CaseGeneratorTest.class.getClassLoader()), max).withPause(ms -> { }); // 실패 뒤 쉬기 없이
     }
 
     @Test
@@ -496,7 +496,9 @@ class CaseGeneratorTest {
         assertTrue(g2.generate().generated());
         f.contents.add(caseJson("테스트약A", "3")); // 같은 이름(가상환자)·장소(데이룸)
         f.contents.add(caseJson("테스트약A", "3").replace("가상환자", "다른환자").replace("합성-1호", "합성-2호").replace("장소=데이룸", "장소=복도|데이룸")
-                .replace("08:00 데이룸에서", "08:00 복도에서").replace("\"narrative\":\"데이룸에서", "\"narrative\":\"복도에서"));
+                .replace("08:00 데이룸에서", "08:00 복도에서").replace("\"narrative\":\"데이룸에서", "\"narrative\":\"복도에서")
+                // 환자 말도 바꾼다 (같은 말이면 반복 검사에 걸림, D41)
+                .replace("무서워", "두려워").replace("여기… 여기 있어도 돼요?", "저기… 저기 나가도 돼요?"));
         CaseGenerator.Result r = g2.generate();
         assertTrue(r.generated(), r.problems().toString());
         String retry = f.prompts.get(f.prompts.size() - 1);
