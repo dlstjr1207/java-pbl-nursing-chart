@@ -1,5 +1,5 @@
 {
-  "_설명": "AI 케이스 생성의 진단 목록 (D43). 진단마다 환자 나이 범위, 사건 틀, 쓸 수 있는 정규약·PRN 약을 둔다. 약은 allowed-drugs.json에 있고 D42 조사에서 허가 효능효과에 그 질환이 있어 '넣음'으로 판정한 것만 쓴다. frame: PRN(불안·초조 → 중재 → PRN → 재평가) 또는 OBSERVATION(관찰 중심: 관찰 → 중재 → 근무 중 정규 투약 1건 → 투약 뒤 관찰 재확인, R7은 정규 투약 기록으로 채점, 배점은 그대로). aliases는 허가 효능효과의 옛 이름·다른 표기로, 같은 질환으로 보되 화면과 케이스에는 name만 쓴다. regular의 min·maxDailyDose는 그 진단의 허가 용량(없으면 allowed-drugs.json 범위). requires는 함께 처방해야 하는 약(부가요법).",
+  "_설명": "AI 케이스 생성의 진단 목록 (D43). 진단마다 환자 나이 범위, 사건 틀, 쓸 수 있는 정규약·PRN 약을 둔다. 약은 allowed-drugs.json에 있고 D42 조사에서 허가 효능효과에 그 질환이 있어 '넣음'으로 판정한 것만 쓴다. frame: PRN(불안·초조 → 중재 → PRN → 재평가) 또는 OBSERVATION(관찰 중심: 관찰 → 중재 → 근무 중 정규 투약 1건 → 투약 뒤 관찰 재확인, R7은 정규 투약 기록으로 채점, 배점은 그대로). aliases는 허가 효능효과의 옛 이름·다른 표기로, 같은 질환으로 보되 화면과 케이스에는 name만 쓴다. regular의 min·maxDailyDose는 그 진단의 허가 용량(없으면 allowed-drugs.json 범위). requires는 함께 처방해야 하는 약(부가요법). generate가 false면 데이터는 두되 AI 생성에서 고르지 않는다.",
   "diagnoses": [
     {
       "name": "조현병", "aliases": ["정신분열병"], "frame": "PRN", "minAge": 20, "maxAge": 60,
@@ -56,7 +56,9 @@
       "note": "허가 약 1종(플루옥세틴)"
     },
     {
-      "name": "알코올 사용장애", "aliases": ["알코올 의존", "알코올 의존성"], "frame": "OBSERVATION", "minAge": 20, "maxAge": 60,
+      "name": "알코올 사용장애", "aliases": ["알코올 의존", "알코올 의존성"], "generate": false,
+      "_생성제외": "실제 생성 3번 모두 실패(모범 기록이 정답 키 '행동'·SBAR S 요소를 담지 못함, 관련 없는 낱말이 모범 SBAR에 들어감). 통과할 때까지 생성 목록에서 뺀다(데이터·근거는 남김)",
+      "frame": "OBSERVATION", "minAge": 20, "maxAge": 60,
       "regular": [{"drug": "Naltrexone"}],
       "prn": [],
       "note": "해독 뒤 금주 유지 시기. 아캄프로세이트는 체중 기준이라 뺐고, 금단기(디아제팜·클로르디아제폭시드)는 정규·PRN 벤조디아제핀 조합 확인 전이라 쓰지 않음"

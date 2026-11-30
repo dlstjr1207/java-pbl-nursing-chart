@@ -20,6 +20,7 @@ import java.util.List;
  * @param note         비고 (예: 허가 외 사용 설명)
  * @param tabletStrengths 근거표에서 확인한 허가 제품의 정제 함량 (처방 표기의 정제 개수 1T에 쓴다, D38)
  * @param elderlyCaution  DUR 노인주의 약인지 (65세 이상 케이스에는 쓰지 않는다, D43)
+ * @param timeRules       허가 용법의 투약 시각 조건 (예: 도네페질 취침 전, D43). 비어 있으면 시각을 검사하지 않는다
  */
 public record AllowedDrug(
         String name,
@@ -35,12 +36,28 @@ public record AllowedDrug(
         String evidenceId,
         String note,
         List<Double> tabletStrengths,
-        Boolean elderlyCaution) {
+        Boolean elderlyCaution,
+        List<TimeRule> timeRules) {
+
+    /**
+     * 투약 시각 조건 하나. 1일 times회일 때 시각을 이른 순서로 windows의 시간대 안에 둔다.
+     *
+     * @param times        1일 횟수
+     * @param windows      시간대 이름 (DoseWindows: BREAKFAST·LUNCH·DINNER·MORNING·BEDTIME), 시각 순서대로
+     * @param maxDailyDose 이 횟수를 쓰는 1일 용량 상한 (예: 플루옥세틴 20mg까지 오전 1회). 없으면 제한 없음
+     * @param label        허가 용법 표기 (안내 문구)
+     */
+    public record TimeRule(Integer times, List<String> windows, Double maxDailyDose, String label) {
+        public TimeRule {
+            windows = windows == null ? List.of() : List.copyOf(windows);
+        }
+    }
 
     public AllowedDrug {
         aliases = aliases == null ? List.of() : List.copyOf(aliases);
         prnDoses = prnDoses == null ? List.of() : List.copyOf(prnDoses);
         tabletStrengths = tabletStrengths == null ? List.of() : List.copyOf(tabletStrengths);
+        timeRules = timeRules == null ? List.of() : List.copyOf(timeRules);
     }
 
     /** DUR 노인주의 약인지 */

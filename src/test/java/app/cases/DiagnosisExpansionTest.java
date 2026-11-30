@@ -29,6 +29,7 @@ class DiagnosisExpansionTest {
     @Test
     void 진단마다_쓸_약은_허용_약물에_있고_진단별_용량은_약의_허가_범위_안이다() {
         assertEquals(11, DX.all().size());
+        assertEquals(10, DX.names().size()); // 알코올 사용장애는 데이터만 두고 생성에서 뺌
         for (var d : DX.all()) {
             assertFalse(d.regular().isEmpty(), d.name());
             for (String n : d.drugNames()) assertTrue(ALLOWED.find(n).isPresent(), d.name() + " " + n);
@@ -163,9 +164,6 @@ class DiagnosisExpansionTest {
             }
         }
         assertTrue(sawObservation && sawPrn);
-        assertEquals("09:00", CaseGenerator.medTimeAfter("08:05"));
-        assertEquals("09:00", CaseGenerator.medTimeAfter("08:30"));
-        assertEquals("21:30", CaseGenerator.medTimeAfter("20:35"));
     }
 
     @Test
@@ -196,6 +194,85 @@ class DiagnosisExpansionTest {
         // 하루 여러 번 먹는 약의 이미 지난 시각은 지금처럼 거부한다 (D40)
         PatientCase tid = withModel(withOrders(PC01, List.of(reg("Lithium carbonate", "300", "08:30", "12:30", "18:30"), prn("Lorazepam", "1"))), m2);
         assertTrue(V.check(tid).stream().anyMatch(x -> x.contains("SBAR R 행 시각 08:30")), V.check(tid).toString());
+    }
+
+    @Test
+    void 알코올_사용장애는_생성_목록에서_빼되_데이터와_진단_검사는_남긴다() {
+        assertFalse(DX.names().contains("알코올 사용장애"));
+        assertFalse(CaseGenerator.DIAGNOSES.contains("알코올 사용장애"));
+        assertTrue(DX.find("알코올 의존").isPresent());
+        assertTrue(ALLOWED.find("Naltrexone").isPresent());
+        PatientCase c = withOrders(withDiagnosis(PC01, "알코올 사용장애"), List.of(reg("Naltrexone", "50", "08:30")));
+        assertTrue(V.checkDiagnosis(c, DX).stream().noneMatch(x -> x.contains("진단 목록에 없음")));
+    }
+
+    @Test
+    void 허가_용법의_투약_시각_조건을_검사한다() {
+        // 도네페질 1일 1회 취침 전 (21:00~22:30)
+        assertTrue(orderProblems(reg("Donepezil", "5", "16:30")).stream().anyMatch(x -> x.contains("'취침 전'의 취침 전 시간대(21:00~22:30) 밖")));
+        assertEquals(List.of(), timeProblems(orderProblems(reg("Donepezil", "5", "21:30"))));
+        // 리바스티그민 1일 2회 아침·저녁 식사와 함께
+        assertEquals(List.of(), timeProblems(orderProblems(reg("Rivastigmine", "1.5", "08:00", "18:00"))));
+        assertTrue(orderProblems(reg("Rivastigmine", "1.5", "08:00", "21:00")).stream().anyMatch(x -> x.contains("저녁 식사 시간대(17:00~19:30) 밖")));
+        // 플루옥세틴: 20mg까지 오전 1회, 넘으면 1일 2회 아침·정오
+        assertEquals(List.of(), timeProblems(orderProblems(reg("Fluoxetine", "20", "09:00"))));
+        assertTrue(orderProblems(reg("Fluoxetine", "60", "09:00")).stream().anyMatch(x -> x.contains("허가 용법의 투약 횟수·시각과 다름")));
+        assertEquals(List.of(), timeProblems(orderProblems(reg("Fluoxetine", "30", "08:00", "12:00"))));
+        // 파록세틴 아침 식사 중, 아토목세틴 오전
+        assertTrue(orderProblems(reg("Paroxetine", "20", "19:00")).stream().anyMatch(x -> x.contains("아침 식사 시간대(06:30~09:00) 밖")));
+        assertTrue(orderProblems(reg("Atomoxetine", "40", "15:00")).stream().anyMatch(x -> x.contains("오전 시간대(06:30~12:00) 밖")));
+        // 시각 조건이 없는 약은 보지 않는다
+        assertEquals(List.of(), timeProblems(orderProblems(reg("Sertraline", "50", "19:00"))));
+        assertEquals(List.of(), V.check(PC01));
+    }
+
+    @Test
+    void 관찰_중심_틀은_약의_허가_시간대_안에서_투약_시각을_정하고_사건은_그_30_60분_전이다() {
+        Diagnoses only = new Diagnoses(List.of(DX.find("알츠하이머병 치매").orElseThrow()));
+        for (long seed = 0; seed < 60; seed++) {
+            CaseGenerator g = new CaseGenerator(new AiClient(CaseGeneratorTest.ON, new CaseGeneratorTest.Fake()), V, new CaseLoader(), 1, new Random(seed))
+                    .withDiagnoses(only);
+            String c = g.conditions();
+            var plan = g.plannedMed();
+            int med = DoseWindows.minutes(plan.medTime()), event = DoseWindows.minutes(plan.eventTime());
+            assertTrue(med - event >= 30 && med - event <= 60, plan.toString());
+            assertTrue(c.contains("사건 시각 " + plan.eventTime()), c);
+            assertTrue(c.contains("정규약: " + plan.drug()), c);
+            if (plan.drug().equals("Donepezil")) {
+                assertTrue(med >= 21 * 60 && med <= 22 * 60 + 30, plan.toString());
+                assertEquals(app.domain.Shift.EVENING, plan.shift());
+                assertTrue(c.contains("Evening 근무"), c);
+            }
+            if (plan.drug().equals("Rivastigmine")) {
+                assertTrue(DoseWindows.get("BREAKFAST").contains(med) || DoseWindows.get("DINNER").contains(med), plan.toString());
+                assertEquals(2, plan.times());
+            }
+        }
+        // 폭식증(플루옥세틴 1일 60mg)은 1일 2회 아침·정오
+        Diagnoses bul = new Diagnoses(List.of(DX.find("신경성 폭식증").orElseThrow()));
+        CaseGenerator g = new CaseGenerator(new AiClient(CaseGeneratorTest.ON, new CaseGeneratorTest.Fake()), V, new CaseLoader(), 1, new Random(3))
+                .withDiagnoses(bul);
+        String c = g.conditions();
+        assertEquals(2, g.plannedMed().times(), c);
+        assertTrue(c.contains("20mg 넘으면 1일 2회 아침·정오"), c);
+    }
+
+    @Test
+    void 관찰_중심_틀은_정규약을_하나만_둔다() {
+        // 실제 생성(2026-11-30)에서 리바스티그민과 도네페질을 함께 처방한 치매 환자가 나와 막는다
+        PatientCase two = withOrders(withAge(withDiagnosis(PC01, "알츠하이머병 치매"), 80),
+                List.of(reg("Rivastigmine", "1.5", "08:40", "18:40"), reg("Donepezil", "5", "21:30")));
+        assertTrue(V.checkDiagnosis(two, DX).stream().anyMatch(x -> x.contains("정규약을 1개만")), V.checkDiagnosis(two, DX).toString());
+        PatientCase one = withOrders(withAge(withDiagnosis(PC01, "알츠하이머병 치매"), 80), List.of(reg("Donepezil", "5", "21:30")));
+        assertTrue(V.checkDiagnosis(one, DX).stream().noneMatch(x -> x.contains("정규약을 1개만")));
+    }
+
+    private static List<String> orderProblems(Medication m) {
+        return V.check(withOrders(PC01, List.of(m, prn("Lorazepam", "1"))));
+    }
+
+    private static List<String> timeProblems(List<String> p) {
+        return p.stream().filter(x -> x.contains("허가 용법")).toList();
     }
 
     // ---- 합성 케이스 도우미 ----

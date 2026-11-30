@@ -946,6 +946,11 @@ public class CaseGenerator {
                 t += "(1일 " + (r.minDailyDose() == null ? "" : fmtNum(r.minDailyDose())) + "~" + (r.maxDailyDose() == null ? "" : fmtNum(r.maxDailyDose())) + "mg)";
             }
             if (!r.requires().isEmpty()) t += "(" + String.join("·", r.requires()) + "와 함께 쓰는 부가요법만)";
+            var ad = validator.allowedDrugs().find(r.drug());
+            if (ad.isPresent() && !ad.get().timeRules().isEmpty()) {
+                t += "(투약 시각: " + String.join(" / ", ad.get().timeRules().stream()
+                        .map(x -> x.label() + " " + CaseValidator.windowsText(x)).toList()) + ")";
+            }
             regs.add(t);
         }
         sb.append(String.join(", ", regs)).append(". ");
@@ -958,11 +963,58 @@ public class CaseGenerator {
         return d == Math.rint(d) ? String.valueOf((long) d) : String.valueOf(d);
     }
 
-    /** 관찰 중심 틀의 정규 투약 시각: 사건 30분 뒤 이후 첫 정시·반 (예: 08:05 → 08:35 이후 → 09:00) */
-    static String medTimeAfter(String event) {
-        int t = Integer.parseInt(event.substring(0, 2)) * 60 + Integer.parseInt(event.substring(3, 5)) + 30;
-        t = ((t + 29) / 30) * 30;
-        return String.format("%02d:%02d", (t / 60) % 24, t % 60);
+    /**
+     * 관찰 중심 틀의 투약 계획 (D43): 정규약, 1일 횟수, 근무, 이번 근무의 투약 시각, 사건 시각(투약 30~60분 전), 처방 시각 안내.
+     */
+    record MedPlan(String drug, int times, app.domain.Shift shift, String medTime, String eventTime, String drugText) {}
+
+    /** 이번 요청의 투약 계획 (테스트·확인용) */
+    private MedPlan plannedMed;
+
+    MedPlan plannedMed() { return plannedMed; }
+
+    /** 근무마다 관찰 중심 틀의 투약을 둘 수 있는 범위 (사건·재평가가 근무 안에 들어가게) */
+    static int[] medRange(app.domain.Shift s) {
+        return s == app.domain.Shift.EVENING ? new int[] {16 * 60, 22 * 60 + 30} : new int[] {8 * 60, 14 * 60};
+    }
+
+    /**
+     * 정규약을 고르고 허가 투약 시간대(allowed-drugs.json timeRules) 안에서 이번 근무의 투약 시각을 정한다.
+     * 시각 조건이 없는 약은 Day·Evening 근무 범위 안 아무 때나. 5분 단위.
+     */
+    MedPlan planMedication(Diagnoses.Diagnosis dx) {
+        var reg = dx.regular().get(random.nextInt(dx.regular().size()));
+        AllowedDrug d = validator.allowedDrugs().find(reg.drug()).orElse(null);
+        double minDaily = reg.minDailyDose() != null ? reg.minDailyDose() : d != null && d.minDailyDose() != null ? d.minDailyDose() : 0;
+        AllowedDrug.TimeRule rule = d == null ? null : d.timeRules().stream()
+                .filter(r -> r.maxDailyDose() == null || r.maxDailyDose() + 1e-9 >= minDaily).findFirst().orElse(null);
+        List<int[]> options = new ArrayList<>(); // {근무 순번, 시작, 끝, 시간대 순번}
+        app.domain.Shift[] shifts = {app.domain.Shift.DAY, app.domain.Shift.EVENING};
+        for (int si = 0; si < shifts.length; si++) {
+            int[] range = medRange(shifts[si]);
+            if (rule == null) {
+                options.add(new int[] {si, range[0], range[1], -1});
+                continue;
+            }
+            for (int k = 0; k < rule.windows().size(); k++) {
+                DoseWindows.Window w = DoseWindows.get(rule.windows().get(k));
+                if (w == null) continue;
+                int a = Math.max(range[0], w.start()), b = Math.min(range[1], w.end());
+                if (a <= b) options.add(new int[] {si, a, b, k});
+            }
+        }
+        int[] o = options.get(random.nextInt(options.size()));
+        int med = o[1] + 5 * random.nextInt((o[2] - o[1]) / 5 + 1);
+        int event = med - 30 - 5 * random.nextInt(7);
+        String medTime = DoseWindows.hhmm(med);
+        String text = "정규약: " + reg.drug() + " 하나만 쓴다(다른 정규약을 함께 처방하지 않는다)";
+        if (rule != null) {
+            text += " (허가 용법 '" + rule.label() + "': 1일 " + rule.times() + "회, scheduleTimes는 " + CaseValidator.windowsText(rule)
+                    + " 안에서 이른 순서로, 그중 하나는 " + medTime + ")";
+        } else {
+            text += " (scheduleTimes에 " + medTime + " 포함)";
+        }
+        return new MedPlan(reg.drug(), rule == null ? 1 : rule.times(), shifts[o[0]], medTime, DoseWindows.hhmm(event), text + ".\n");
     }
 
     /** 관찰 중심 틀 안내 (D43): 지시문의 PRN 자리를 근무 중 정규 투약 1건으로 바꿔 읽게 한다 */
@@ -1015,9 +1067,14 @@ public class CaseGenerator {
         java.util.LinkedHashSet<String> avoidSituations = new java.util.LinkedHashSet<>(history.recentSituationIds());
         avoidSituations.addAll(recentSituations);
         List<String> recentThree = avoidSituations.stream().limit(RECENT_MAX).toList();
-        plannedSituation = situations.pick(diagnosis, recentThree, random).orElse(null);
+        // 관찰 중심 틀(D43): 정규약을 먼저 고르고 그 약의 허가 투약 시간대 안에서 투약 시각과 근무를 정한다
+        MedPlan med = plannedDx != null && plannedDx.observation() ? planMedication(plannedDx) : null;
+        plannedMed = med;
+        plannedSituation = med == null ? situations.pick(diagnosis, recentThree, random).orElse(null)
+                : situations.pick(diagnosis, recentThree, random, med.shift().name())
+                        .or(() -> situations.pick(diagnosis, recentThree, random)).orElse(null);
         List<String> shifts = plannedSituation == null ? Situations.Situation.DEFAULT_SHIFTS : plannedSituation.shifts();
-        plannedShift = app.domain.Shift.valueOf(shifts.get(random.nextInt(shifts.size())));
+        plannedShift = med != null ? med.shift() : app.domain.Shift.valueOf(shifts.get(random.nextInt(shifts.size())));
         if (plannedSituation != null) remember(recentSituations, plannedSituation.id());
         String room;
         do {
@@ -1028,8 +1085,9 @@ public class CaseGenerator {
         remember(requestedPlaces, place);
         remember(recentSurnames, surname);
         // 사건 시각도 매번 다르게 (프로그램이 고른 근무 안, 5분 단위)
-        String time = eventTime(plannedShift, plannedSituation != null && plannedSituation.id().equals("MANIC_SLEEP"), random);
-        plannedMedTime = plannedDx != null && plannedDx.observation() ? medTimeAfter(time) : null;
+        String time = med != null ? med.eventTime()
+                : eventTime(plannedShift, plannedSituation != null && plannedSituation.id().equals("MANIC_SLEEP"), random);
+        plannedMedTime = med == null ? null : med.medTime();
         // 근무 날짜(2026년 안)와 입원 일수(3~30일)는 프로그램이 정한다 (D38). 결과에도 이 값을 덮어쓴다
         java.time.LocalDate first = java.time.LocalDate.of(SHIFT_YEAR, 1, 1);
         plannedShiftDate = first.plusDays(random.nextInt(first.lengthOfYear()));
@@ -1045,7 +1103,7 @@ public class CaseGenerator {
                 .append(plannedShift).append(").\n")
                 .append("SBAR R 행 시각: 사건 시각(").append(time).append(") 뒤 이 근무 안에 남은 정규 투약 시각만 쓰거나, 없으면 근무 끝(")
                 .append(shiftEnd(plannedShift)).append(") 이후 시각(예: 다음 날 08:30)을 쓴다. 이미 지난 투약 시각은 쓰지 않는다.\n");
-        if (plannedDx != null && plannedDx.observation()) sb.append(observationFrame(plannedMedTime));
+        if (med != null) sb.append(observationFrame(plannedMedTime)).append(med.drugText());
         if (plannedSituation != null) {
             sb.append("상황 유형: ").append(plannedSituation.name()).append(plannedSituation.recovery() ? " (진단은 그대로, 회복기 환자)" : "")
                     .append(". 장면: ").append(plannedSituation.scene()).append(". ")

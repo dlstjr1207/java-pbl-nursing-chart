@@ -1,5 +1,5 @@
 {
-  "_설명": "AI 생성 케이스의 허용 약물·용량 범위 (D29). 근거표에서 원문을 확인한 허가 용법만 넣는다. 그 외 약은 생성 금지. tabletStrengths는 근거표에서 확인한 허가 제품의 정제 함량(처방 표기의 1T, D38). D43: 진단 확장 약 15종(D42 조사에서 '넣음', 체중 기준 3종 제외). elderlyCaution은 DUR 노인주의(65세 이상 케이스에 쓰지 않음).",
+  "_설명": "AI 생성 케이스의 허용 약물·용량 범위 (D29). 근거표에서 원문을 확인한 허가 용법만 넣는다. 그 외 약은 생성 금지. tabletStrengths는 근거표에서 확인한 허가 제품의 정제 함량(처방 표기의 1T, D38). D43: 진단 확장 약 15종(D42 조사에서 '넣음', 체중 기준 3종 제외). elderlyCaution은 DUR 노인주의(65세 이상 케이스에 쓰지 않음). timeRules는 허가 용법의 투약 시각 조건(D43): times는 1일 횟수, windows는 시각 순서대로의 시간대(BREAKFAST 06:30~09:00·LUNCH 11:00~13:30·DINNER 17:00~19:30은 D34 식사 시간대, MORNING 06:30~12:00 오전, BEDTIME 21:00~22:30 취침 전은 교육용 병동 일과 가정[확인필요]). maxDailyDose가 있으면 그 1일 용량까지만 이 횟수를 쓴다.",
   "drugs": [
     {
       "name": "Aripiprazole",
@@ -160,7 +160,16 @@
       ],
       "evidenceId": "E-36",
       "elderlyCaution": false,
-      "note": "레메론솔탭정15mg. 1일 15~45mg (주요 우울증)"
+      "note": "레메론솔탭정15mg. 1일 15~45mg (주요 우울증)",
+      "timeRules": [
+        {
+          "times": 1,
+          "windows": [
+            "BEDTIME"
+          ],
+          "label": "가능하면 저녁 취침 전"
+        }
+      ]
     },
     {
       "name": "Paroxetine",
@@ -177,7 +186,16 @@
       ],
       "evidenceId": "E-37",
       "elderlyCaution": false,
-      "note": "한독세로자트정20mg. 주요우울증·범불안장애·외상후 스트레스장애 최대 50mg, 강박장애 최대 60mg. 진단별 범위는 diagnoses.json"
+      "note": "한독세로자트정20mg. 주요우울증·범불안장애·외상후 스트레스장애 최대 50mg, 강박장애 최대 60mg. 진단별 범위는 diagnoses.json",
+      "timeRules": [
+        {
+          "times": 1,
+          "windows": [
+            "BREAKFAST"
+          ],
+          "label": "아침 식사 중"
+        }
+      ]
     },
     {
       "name": "Alprazolam",
@@ -209,7 +227,25 @@
       ],
       "evidenceId": "E-39",
       "elderlyCaution": false,
-      "note": "푸록틴캡슐20mg. 우울증 20~80mg, 강박장애(허가 표기 '강박반응성 질환') 20~60mg, 폭식증(허가 표기 '신경성 식욕과항진증') 1일 60mg"
+      "note": "푸록틴캡슐20mg. 우울증 20~80mg, 강박장애(허가 표기 '강박반응성 질환') 20~60mg, 폭식증(허가 표기 '신경성 식욕과항진증') 1일 60mg",
+      "timeRules": [
+        {
+          "times": 1,
+          "windows": [
+            "MORNING"
+          ],
+          "maxDailyDose": 20,
+          "label": "1일 20mg까지는 오전 1회"
+        },
+        {
+          "times": 2,
+          "windows": [
+            "BREAKFAST",
+            "LUNCH"
+          ],
+          "label": "20mg 넘으면 1일 2회 아침·정오"
+        }
+      ]
     },
     {
       "name": "Atomoxetine",
@@ -225,7 +261,16 @@
       ],
       "evidenceId": "E-40",
       "elderlyCaution": false,
-      "note": "환인아토목세틴캡슐10mg. 성인 1일 약 40mg으로 시작, 유지 80mg, 최대 100mg"
+      "note": "환인아토목세틴캡슐10mg. 성인 1일 약 40mg으로 시작, 유지 80mg, 최대 100mg",
+      "timeRules": [
+        {
+          "times": 1,
+          "windows": [
+            "MORNING"
+          ],
+          "label": "오전 1회"
+        }
+      ]
     },
     {
       "name": "Naltrexone",
@@ -292,7 +337,16 @@
       ],
       "evidenceId": "E-44",
       "elderlyCaution": false,
-      "note": "아리셉트정5mg. 1일 1회 5mg 취침 전, 4~6주 뒤 10mg까지"
+      "note": "아리셉트정5mg. 1일 1회 5mg 취침 전, 4~6주 뒤 10mg까지",
+      "timeRules": [
+        {
+          "times": 1,
+          "windows": [
+            "BEDTIME"
+          ],
+          "label": "취침 전"
+        }
+      ]
     },
     {
       "name": "Rivastigmine",
@@ -309,7 +363,17 @@
       ],
       "evidenceId": "E-45",
       "elderlyCaution": false,
-      "note": "엑셀론캡슐1.5mg. 1일 2회 식사와 함께, 1일 3mg 시작, 목표 6~12mg"
+      "note": "엑셀론캡슐1.5mg. 1일 2회 식사와 함께, 1일 3mg 시작, 목표 6~12mg",
+      "timeRules": [
+        {
+          "times": 2,
+          "windows": [
+            "BREAKFAST",
+            "DINNER"
+          ],
+          "label": "아침·저녁 식사와 함께"
+        }
+      ]
     },
     {
       "name": "Memantine",

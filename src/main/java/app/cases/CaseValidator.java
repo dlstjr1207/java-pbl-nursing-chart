@@ -1005,6 +1005,7 @@ public class CaseValidator {
             }
             return;
         }
+        checkTimeRules(p, at, m, d, dose, times);
         if (d.timesPerDay() != null && !d.timesPerDay().equals(times)) {
             p.add(at + " 1일 " + times + "회가 허용 분할 횟수(" + d.timesPerDay() + "회)와 다름");
         }
@@ -1042,6 +1043,37 @@ public class CaseValidator {
 
     private static boolean blank(String s) {
         return s == null || s.isBlank();
+    }
+
+    /**
+     * 허가 용법의 투약 시각 조건 (D43, allowed-drugs.json timeRules): 1일 횟수에 맞는 조건을 찾고, 시각을 이른 순서로
+     * 조건의 시간대 안에 두었는지 본다 (예: 도네페질 1일 1회 취침 전 21:00~22:30). 조건이 없는 약은 보지 않는다.
+     */
+    static void checkTimeRules(List<String> p, String at, Medication m, AllowedDrug d, double dose, int times) {
+        if (d.timeRules().isEmpty() || m.scheduleTimes().isEmpty()) return;
+        if (m.scheduleTimes().stream().anyMatch(t -> t == null || !t.matches(TIME))) return; // 형식은 다른 검사가 본다
+        double daily = dose * times;
+        String allowedText = String.join(" / ", d.timeRules().stream().map(r -> r.label() + "(" + windowsText(r) + ")").toList());
+        AllowedDrug.TimeRule rule = d.timeRules().stream().filter(r -> r.times() != null && r.times() == times)
+                .filter(r -> r.maxDailyDose() == null || daily <= r.maxDailyDose() + 1e-9).findFirst().orElse(null);
+        if (rule == null) {
+            p.add(at + " " + d.name() + " 1일 " + times + "회 " + fmt(daily) + "mg이(가) 허가 용법의 투약 횟수·시각과 다름 — 고치는 법: " + allowedText);
+            return;
+        }
+        List<String> sorted = m.scheduleTimes().stream().sorted().toList();
+        for (int k = 0; k < sorted.size() && k < rule.windows().size(); k++) {
+            DoseWindows.Window w = DoseWindows.get(rule.windows().get(k));
+            if (w != null && !w.contains(minutes(sorted.get(k)))) {
+                p.add(at + " " + d.name() + " 투약 시각 " + sorted.get(k) + "이(가) 허가 용법 '" + rule.label() + "'의 " + w.label()
+                        + " 시간대(" + w.range() + ") 밖 — 고치는 법: scheduleTimes를 " + windowsText(rule) + " 안으로");
+            }
+        }
+    }
+
+    /** 조건의 시간대 글 (예: 아침 식사 06:30~09:00, 저녁 식사 17:00~19:30) */
+    static String windowsText(AllowedDrug.TimeRule r) {
+        return String.join(", ", r.windows().stream().map(DoseWindows::get).filter(java.util.Objects::nonNull)
+                .map(w -> w.label() + " " + w.range()).toList());
     }
 
     // ---- 진단 검사 (D43): 진단 목록·나이·진단에 맞는 약·진단별 용량·노인주의 약·관찰 중심 틀의 투약 ----
@@ -1113,7 +1145,14 @@ public class CaseValidator {
                 }
             }
         }
-        if (dx.observation()) checkObservationMedication(p, c);
+        if (dx.observation()) {
+            // 관찰 중심 틀은 정규약 1개 (같은 계열 약을 함께 쓰는 조합은 근거를 확인하지 않았다)
+            long regularCount = c.orders().stream().filter(o -> o != null && o.type() == OrderType.REGULAR).count();
+            if (regularCount > 1) {
+                p.add("관찰 중심 틀은 정규약을 1개만 둠 (현재 " + regularCount + "개) — 고치는 법: 요청한 정규약 하나만 처방한다");
+            }
+            checkObservationMedication(p, c);
+        }
         return p;
     }
 

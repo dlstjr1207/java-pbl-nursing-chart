@@ -31,11 +31,16 @@ public final class Diagnoses {
 
     /** 진단 하나 */
     public record Diagnosis(String name, List<String> aliases, String frame, Integer minAge, Integer maxAge,
-                            List<RegularDrug> regular, List<String> prn, String note) {
+                            List<RegularDrug> regular, List<String> prn, String note, Boolean generate) {
         public Diagnosis {
             aliases = aliases == null ? List.of() : List.copyOf(aliases);
             regular = regular == null ? List.of() : List.copyOf(regular);
             prn = prn == null ? List.of() : List.copyOf(prn);
+        }
+
+        /** AI 생성에서 고를 수 있는지 (false면 데이터만 둔다, 예: 통과하지 못한 진단) */
+        public boolean generatable() {
+            return !Boolean.FALSE.equals(generate);
         }
 
         /** 관찰 중심 틀인지 */
@@ -91,8 +96,9 @@ public final class Diagnoses {
         return all;
     }
 
+    /** AI 생성에서 고르는 진단 이름 (generate가 false인 진단은 뺀다) */
     public List<String> names() {
-        return all.stream().map(Diagnosis::name).toList();
+        return all.stream().filter(Diagnosis::generatable).map(Diagnosis::name).toList();
     }
 
     /** 이름이나 옛 이름으로 찾는다 */

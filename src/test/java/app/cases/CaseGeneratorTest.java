@@ -39,7 +39,7 @@ class CaseGeneratorTest {
     static final Diagnoses TEST_DIAGNOSES = new Diagnoses(List.of(new Diagnoses.Diagnosis("합성 진단", List.of("옛 합성 진단"), "PRN", 20, 60,
             List.of(new Diagnoses.RegularDrug("테스트약A", null, null, null, null), new Diagnoses.RegularDrug("테스트약B", null, null, null, null),
                     new Diagnoses.RegularDrug("TestDrugA", null, null, null, null)),
-            List.of("테스트약A", "테스트약B", "TestDrugA"), null)));
+            List.of("테스트약A", "테스트약B", "TestDrugA"), null, null)));
     /** 합성 진단의 상황 유형 (D41·D43) */
     static final Situations TEST_SITUATIONS = new Situations(List.of(
             new Situations.Situation("TEST_A", "합성 상황 A", null, List.of("합성 진단"), "합성 장면 A", null),
