@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import app.domain.DomainJson;
 import app.domain.PatientCase;
+import app.domain.RawNote;
 import app.domain.SbarRecommendation;
 import app.domain.SbarReport;
 import app.domain.Shift;
@@ -45,8 +46,9 @@ class ShiftWindowTest {
         assertTrue(s.contains("고치는 법: Evening 근무면 사건·메모 시각을 15:00~23:30 안으로"), s);
         // 근무 안의 메모(15:10 재평가, 15:15 다음 근무 전달)는 문제로 들지 않는다
         assertFalse(s.contains("15:10") || s.contains("15:15"), s);
-        // R 18:30은 근무 안의 남은 정규 투약(리튬 18:30), 23:30은 근무 끝이라 통과
-        assertTrue(p.stream().noneMatch(x -> x.startsWith("SBAR R 행 시각")), p.toString());
+        // R 18:30은 내 근무(Evening) 안의 시각이라 거부, 23:30은 다음 근무 시간이라 통과 (v0.1.7: 근무 안 정규 투약 예외 없앰)
+        assertTrue(p.stream().anyMatch(x -> x.startsWith("SBAR R 행 시각 18:30") && x.contains("다음 근무 시간(23:30~07:30) 밖")), p.toString());
+        assertTrue(p.stream().noneMatch(x -> x.startsWith("SBAR R 행 시각 23:30")), p.toString());
     }
 
     @Test
@@ -70,11 +72,14 @@ class ShiftWindowTest {
         String base = gen0224().replace("\"14:", "\"16:").replace("14:40 ", "16:40 ").replace("14:27", "16:27");
         // 20:00 관찰: Evening 근무 안이고 정규 투약 시각이 아니다 → 거부
         String r = base.replace("\"time\": \"23:30\"", "\"time\": \"20:00\"");
-        assertTrue(problems(r).stream().anyMatch(x -> x.startsWith("SBAR R 행 시각 20:00") && x.contains("근무 끝(23:30) 이후")),
+        assertTrue(problems(r).stream().anyMatch(x -> x.startsWith("SBAR R 행 시각 20:00") && x.contains("다음 근무 시간(23:30~07:30) 밖")),
                 problems(r).toString());
-        // 다음 날 08:30 정규 투약: Evening 근무 밖(근무 끝 이후)이므로 통과
+        // 다음 날 08:30: 다음 근무(Night 23:30~07:30)가 끝난 뒤라 거부
         String next = base.replace("\"time\": \"23:30\"", "\"time\": \"08:30\"");
-        assertTrue(problems(next).stream().noneMatch(x -> x.startsWith("SBAR R 행 시각")), problems(next).toString());
+        assertTrue(problems(next).stream().anyMatch(x -> x.startsWith("SBAR R 행 시각 08:30")), problems(next).toString());
+        // 02:00 관찰: 다음 근무 시간 안이라 통과
+        String night = base.replace("\"time\": \"23:30\"", "\"time\": \"02:00\"");
+        assertTrue(problems(night).stream().noneMatch(x -> x.startsWith("SBAR R 행 시각 02:00")), problems(night).toString());
     }
 
     @Test
@@ -140,5 +145,36 @@ class ShiftWindowTest {
         assertTrue(sys.contains("Evening 근무면 사건을 15:00~23:30 안으로"), sys);
         assertTrue(sys.contains("recommendations의 time은 다음 근무에 할 일이므로 근무 끝 이후 시각"), sys);
         assertTrue(sys.contains("intervention 글에는 시각을 다시 쓰지 않는다"), sys);
+    }
+
+    @Test
+    void 다음_근무_전달_메모의_시각도_다음_근무_시간_안이어야_한다() throws Exception {
+        PatientCase pc = new CaseLoader().load("PC-01");
+        // PC-01(Day 근무)의 다음 근무 전달 메모는 다음 근무 시간(15:30~23:30) 안의 시각만 쓴다
+        assertTrue(new CaseValidator(ALLOWED).check(pc).stream().noneMatch(x -> x.startsWith("다음 근무 전달 메모")));
+        // 실제 생성 예: Evening 근무 21:30 메모에 '20:00 아리피프라졸 투약 확인 요망' (내 근무 안의 지난 시각) → 거부
+        String bad = gen0224().replace("\"time\": \"15:15\",", "\"time\": \"21:30\",");
+        var notes = DomainJson.fromJson(bad, PatientCase.class).rawNotes().stream()
+                .map(n -> RawNote.NEXT_SHIFT.equals(n.kind()) ? new RawNote(n.time(), "다음 근무 전달: 20:00 아리피프라졸 투약 확인 요망", false, List.of(), n.kind()) : n)
+                .toList();
+        PatientCase c = DomainJson.fromJson(bad, PatientCase.class);
+        PatientCase withNote = new PatientCase(c.id(), c.title(), c.difficulty(), c.objectives(), c.reviewStatus(), c.source(), c.patient(), c.adr(),
+                c.riskTier(), c.orders(), c.regimenHistory(), c.lithiumLevel(), c.vitals(), c.observationLog(), c.safetyRounds(), c.briefing(),
+                c.sbarReference(), c.answerKey(), c.modelAnswer(), notes, c.task());
+        assertTrue(new CaseValidator(ALLOWED).check(withNote).stream().anyMatch(x -> x.startsWith("다음 근무 전달 메모") && x.contains("20:00")),
+                new CaseValidator(ALLOWED).check(withNote).toString());
+        assertEquals("15:30~23:30", CaseValidator.nextShiftRange(Shift.DAY));
+        assertEquals("07:30~15:30", CaseValidator.nextShiftRange(Shift.NIGHT));
+    }
+
+    @Test
+    void 생성_지시에_다음_근무_시간_기준이_있다() {
+        var g = new CaseGenerator(new app.ai.AiClient(app.ai.AiConfig.disabled(), (u, k, b) -> ""), new CaseValidator(ALLOWED), new CaseLoader(), 1);
+        String sys = g.systemPrompt();
+        assertTrue(sys.contains("다음 근무 시간 안의 시각만 쓴다"), sys);
+        assertFalse(sys.contains("근무 안이면 PRN 투약 뒤에 남은 정규 투약"), sys);
+        String c = g.conditions();
+        assertTrue(c.contains("SBAR R 행 시각: 다음 근무 시간("), c);
+        assertTrue(c.contains("recommendation 2개를 모두 그 시간 안의 관찰 계획"), c);
     }
 }

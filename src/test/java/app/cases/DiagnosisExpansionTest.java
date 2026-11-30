@@ -180,20 +180,17 @@ class DiagnosisExpansionTest {
     }
 
     @Test
-    void 관찰_중심_틀은_다음_날_같은_시각의_정규_투약을_R_행에_쓸_수_있다() {
-        // Day 근무, 하루 1번 08:30 약: 다음 투약은 다음 날 08:30 (근무 안 시각처럼 보임)
+    void R_행은_다음_근무_시간_안의_시각만_쓰고_다음_날_같은_시각은_거부한다() {
+        // v0.1.7: Day 근무의 하루 1번 08:30 약의 다음 투약(다음 날 08:30)은 다음 근무 시간(15:30~23:30) 밖이라 거부
         var m = PC01.modelAnswer();
         var sb = new app.domain.SbarReport(m.sbarReport().situation(), m.sbarReport().background(), m.sbarReport().assessment(),
                 List.of(new app.domain.SbarRecommendation("08:30", "설트랄린 투약"), new app.domain.SbarRecommendation("16:00", "관찰")));
         var m2 = new app.domain.ModelAnswer(m.observation(), m.medication(), m.sbar(), m.observationRecord(), m.medicationRecord(), sb);
         PatientCase obs = withModel(withOrders(withDiagnosis(PC01, "주요우울장애"), List.of(reg("Sertraline", "50", "08:30"))), m2);
-        assertTrue(V.check(obs).stream().noneMatch(x -> x.contains("SBAR R 행 시각 08:30")), V.check(obs).toString());
-        // PRN 틀이라도 하루 1번 먹는 약의 다음 날 같은 시각이면 통과
-        PatientCase once = withModel(withOrders(PC01, List.of(reg("Sertraline", "50", "08:30"), prn("Lorazepam", "1"))), m2);
-        assertTrue(V.check(once).stream().noneMatch(x -> x.contains("SBAR R 행 시각 08:30")), V.check(once).toString());
-        // 하루 여러 번 먹는 약의 이미 지난 시각은 지금처럼 거부한다 (D40)
-        PatientCase tid = withModel(withOrders(PC01, List.of(reg("Lithium carbonate", "300", "08:30", "12:30", "18:30"), prn("Lorazepam", "1"))), m2);
-        assertTrue(V.check(tid).stream().anyMatch(x -> x.contains("SBAR R 행 시각 08:30")), V.check(tid).toString());
+        assertTrue(V.check(obs).stream().anyMatch(x -> x.startsWith("SBAR R 행 시각 08:30")), V.check(obs).toString());
+        assertTrue(V.check(obs).stream().noneMatch(x -> x.startsWith("SBAR R 행 시각 16:00")), V.check(obs).toString());
+        // 다음 근무 시간에 정규 투약이 없으면 R의 '다음 시각 정규 투약' 요소를 요구하지 않는다
+        assertTrue(V.check(obs).stream().noneMatch(x -> x.contains("다음 시각 정규 투약")), V.check(obs).toString());
     }
 
     @Test

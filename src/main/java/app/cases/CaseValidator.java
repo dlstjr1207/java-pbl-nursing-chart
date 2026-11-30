@@ -512,33 +512,51 @@ public class CaseValidator {
         checkRecommendationTimes(p, c, shift, label, prnTime);
     }
 
+    /** 다음 근무 시간의 길이(분): 근무 끝부터 8시간 (Day 다음 15:30~23:30, Evening 다음 23:30~07:30, Night 다음 07:30~15:30) */
+    static final int NEXT_SHIFT_MINUTES = 8 * 60;
+
+    /** 시각이 다음 근무 시간(근무 끝 ~ 그 뒤 8시간) 안인지 */
+    static boolean inNextShift(app.domain.Shift shift, String time) {
+        if (shift == null || time == null || !time.matches(TIME)) return true;
+        int t = sinceStart(shift, time), len = shiftLength(shift);
+        return t >= len && t <= len + NEXT_SHIFT_MINUTES;
+    }
+
+    /** 다음 근무 시간 글 (예: 15:30~23:30) */
+    public static String nextShiftRange(app.domain.Shift shift) {
+        int[] w = SHIFT_HOURS.get(shift);
+        int end = (w[1] + NEXT_SHIFT_MINUTES) % (24 * 60);
+        return String.format("%02d:%02d~%02d:%02d", w[1] / 60, w[1] % 60, end / 60, end % 60);
+    }
+
     /**
-     * SBAR R 행 시각 (D40): 다음 근무에 할 일이라 근무 끝 이후면 통과. 근무 안이면 PRN 투약 뒤에 남은 정규 투약 시각
-     * (정규 처방 scheduleTimes)일 때만 통과. 그 밖(근무 중 이미 지난 시각, 근무 중 관찰 시각)은 거부한다.
+     * SBAR R 행과 다음 근무 전달 메모의 시각 (v0.1.7): 다음 근무에 넘길 일이므로 다음 근무 시간(근무 끝 ~ 그 뒤 8시간) 안의 시각만 통과한다.
+     * 내 근무 안의 시각(이미 지난 투약 포함)과 다음 근무가 끝난 뒤의 시각(예: Evening 근무의 다음 날 08:30)은 거부한다.
+     * (D40의 '근무 안이면 PRN 뒤 남은 정규 투약은 통과' 예외와 D43의 '하루 1번 약의 다음 날 같은 시각' 예외는 없앴다.)
      */
     private static void checkRecommendationTimes(List<String> p, PatientCase c, app.domain.Shift shift, String label, String prnTime) {
+        String next = nextShiftRange(shift);
+        String fix = " — 고치는 법: 다음 근무 시간(" + next + ") 안의 일만 넘긴다(그 시간 안의 정규 투약 시각이나 관찰 계획 시각). "
+                + "이미 지난 시각, 내 근무 안의 시각, 그 뒤의 시각은 쓰지 않는다";
         var model = c.modelAnswer();
-        if (model == null || model.sbarReport() == null) return;
-        java.util.Set<String> regular = new java.util.HashSet<>();
-        for (var o : c.orders()) {
-            if (o != null && o.type() == app.domain.OrderType.REGULAR) regular.addAll(o.scheduleTimes());
+        if (model != null && model.sbarReport() != null) {
+            for (var r : model.sbarReport().recommendations()) {
+                if (r == null || r.time() == null || !r.time().matches(TIME)) continue; // 형식은 다른 검사가 본다
+                if (!inNextShift(shift, r.time())) {
+                    p.add("SBAR R 행 시각 " + r.time() + "이(가) 다음 근무 시간(" + next + ") 밖 (" + label + "의 다음 근무에 할 일만)" + fix);
+                }
+            }
         }
-        boolean noPrn = c.orders().stream().noneMatch(o -> o != null && o.type() == app.domain.OrderType.PRN);
-        java.util.Set<String> onceDaily = new java.util.HashSet<>();
-        for (var o : c.orders()) {
-            if (o != null && o.type() == app.domain.OrderType.REGULAR && o.scheduleTimes().size() == 1) onceDaily.addAll(o.scheduleTimes());
-        }
-        int len = shiftLength(shift);
-        int after = prnTime != null && prnTime.matches(TIME) && inShift(shift, prnTime) ? sinceStart(shift, prnTime) : 0;
-        for (var r : model.sbarReport().recommendations()) {
-            if (r == null || r.time() == null || !r.time().matches(TIME)) continue; // 형식은 다른 검사가 본다
-            int t = sinceStart(shift, r.time());
-            if (t >= len) continue; // 근무 끝 이후 (다음 근무)
-            if (regular.contains(r.time()) && t > after) continue; // 근무 안의 남은 정규 투약
-            // 하루 1번 먹는 정규약(또는 관찰 중심 틀, D43)의 다음 투약은 다음 날 같은 시각이라 근무 안 시각처럼 보여도 그 약의 투약 시각이면 통과
-            if (regular.contains(r.time()) && (noPrn || onceDaily.contains(r.time()))) continue;
-            p.add("SBAR R 행 시각 " + r.time() + "이(가) " + label + " 안의 시각임 (R 행은 다음 근무에 할 일) — 고치는 법: "
-                    + "근무 끝(" + label.substring(label.indexOf('~') + 1, label.length() - 1) + ") 이후 시각이나, PRN 투약 뒤 남은 정규 투약 시각으로");
+        for (var n : c.rawNotes()) {
+            if (n == null || n.irrelevant() || !app.domain.RawNote.NEXT_SHIFT.equals(n.kind()) || n.text() == null) continue;
+            var m = ANY_TIME.matcher(n.text());
+            while (m.find()) {
+                String t = m.group();
+                if (t.equals(n.time())) continue; // 메모를 적은 시각
+                if (!inNextShift(shift, t)) {
+                    p.add("다음 근무 전달 메모(" + n.time() + ")의 시각 " + t + "이(가) 다음 근무 시간(" + next + ") 밖" + fix);
+                }
+            }
         }
     }
 
@@ -863,7 +881,8 @@ public class CaseValidator {
         count(p, "situation(S)", s.situation(), MIN_S, "사건 증상, PRN 투약 약명");
         count(p, "background(B)", s.background(), MIN_B, "진단, 입원 일수(N일), 현재 정규 처방 약명");
         count(p, "assessment(A)", s.assessment(), MIN_A, "재평가 수치(예: VAS 2, RASS 0), 재평가 결과");
-        count(p, "recommendation(R)", s.recommendation(), MIN_R, "다음 시각 정규 투약(HH:mm&약명), 관찰 계획");
+        count(p, "recommendation(R)", s.recommendation(), MIN_R, "다음 근무 시간 안의 정규 투약(HH:mm&약명)과 관찰 계획, "
+                + "그 시간에 정규 투약이 없으면 관찰 계획 2개(시각 포함)");
         // 약 이름: 처방 약명과 허용 약물 목록의 이름·별칭 (소문자)
         List<String> regular = new ArrayList<>();
         List<String> prn = new ArrayList<>();
@@ -887,7 +906,11 @@ public class CaseValidator {
         if (s.assessment().stream().noneMatch(e -> synonyms(e).matches(".*\\d.*"))) {
             p.add("answerKey SBAR A 요소에 재평가 수치(숫자)가 없음 (예: \"재평가 결과=vas 2|vas 8→2\", \"RASS 0=rass 0\")");
         }
-        if (!regular.isEmpty() && s.recommendation().stream().noneMatch(e -> HHMM.matcher(synonyms(e)).find() && hasAny(synonyms(e), regular))) {
+        // 다음 근무 시간 안에 정규 투약이 있을 때만 R의 '다음 시각 정규 투약' 요소를 요구한다 (v0.1.7)
+        app.domain.Shift sh = taskShift(c.task());
+        boolean nextMed = sh == null || c.orders().stream().anyMatch(o -> o != null && o.type() == OrderType.REGULAR
+                && o.scheduleTimes().stream().anyMatch(t -> t != null && t.matches(TIME) && inNextShift(sh, t)));
+        if (nextMed && !regular.isEmpty() && s.recommendation().stream().noneMatch(e -> HHMM.matcher(synonyms(e)).find() && hasAny(synonyms(e), regular))) {
             p.add("answerKey SBAR R 요소에 다음 시각 정규 투약(HH:mm과 약명)이 없음 (예: \"18:30 리튬 투약=18:30&리튬|lithium\")");
         }
     }

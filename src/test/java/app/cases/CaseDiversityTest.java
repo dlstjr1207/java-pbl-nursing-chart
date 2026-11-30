@@ -264,8 +264,8 @@ class CaseDiversityTest {
             assertTrue(d.compareTo("08:00") >= 0 && d.compareTo("13:00") <= 0, d);
         }
         String c = plain(9).conditions();
-        assertTrue(c.contains("SBAR R 행 시각: 사건 시각("), c);
-        assertTrue(c.contains("이미 지난 투약 시각은 쓰지 않는다"), c);
+        assertTrue(c.contains("SBAR R 행 시각: 다음 근무 시간("), c);
+        assertTrue(c.contains("이미 지난 투약 시각"), c);
     }
 
     @Test

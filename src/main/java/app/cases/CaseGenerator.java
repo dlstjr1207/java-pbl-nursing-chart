@@ -797,7 +797,7 @@ public class CaseGenerator {
                 + "background 3개 이상(진단명, 입원 일수 예: 입원 N일=N일(patient.hospitalDay와 같은 N), 현재 정규 처방 약명 예: 현재 처방=아리피프라졸|aripiprazole), "
                 + "assessment 2개 이상이고 그중 하나는 재평가 수치(숫자 포함). 수치 요소의 동의어는 REASSESS 메모와 모범 SBAR에 실제로 쓴 수치 표기를 글자 그대로 쓰고, "
                 + "표기가 달라도 맞도록 여러 개 쓴다(예: 메모가 'VAS 8에서 2로'면 재평가 수치=8에서 2로|8→2|2로. 견본 수치를 베끼지 않고 이 케이스의 수치를 쓴다), "
-                + "recommendation 2개 이상(다음 시각 정규 투약 예: 18:30 리튬 투약=18:30&리튬|lithium, 관찰 계획 예: 다음 근무 관찰=관찰). "
+                + "recommendation 2개 이상(다음 근무 시간 안의 정규 투약이 있으면 그 시각과 약 예: 18:30 리튬 투약=18:30&리튬|lithium, 관찰 계획 예: 다음 근무 관찰=관찰). "
                 + "이 요소들은 메모에 있어야 하고, 모범 SBAR(sbarReport)도 나이·성별, 진단, 입원 일수, 정규 처방, 알레르기, 재평가 수치, 다음 투약 시각을 담은 문장으로 쓴다"
                 + "(예: B '28세 여성, 조현정동장애로 동의입원 14일차. 현재 처방 아리피프라졸 10mg PO 1일 1회, 탄산리튬 300mg PO 1일 3회. Penicillin 알레르기.').\n"
                 + RAW_NOTES_RULES
@@ -842,8 +842,10 @@ public class CaseGenerator {
             + "근무 시작 인계, 사건 관찰, 환자 말, 간호 중재, PRN 투약, 재평가, 활력징후, 다음 근무 전달 메모와 observationLog, "
             + "modelAnswer.observationRecord.time, medicationRecord.administeredTime, reassessmentPlan의 시각이 모두 그 근무 시간 안이어야 하고, "
             + "observationRecord.shift와 observationLog의 shift는 task의 근무와 같다(예: Evening 근무면 사건을 15:00~23:30 안으로, 14:40 투약 금지). "
-            + "sbarReport.recommendations의 time은 다음 근무에 할 일이므로 근무 끝 이후 시각(예: Evening이면 23:30 뒤, Day면 15:30 뒤)이거나, "
-            + "근무 안이면 PRN 투약 뒤에 남은 정규 투약 시각(orders의 scheduleTimes)만 쓴다. "
+            + "sbarReport.recommendations의 time은 다음 근무에 할 일이므로 근무 끝 이후 시각, 정확히는 다음 근무 시간 안의 시각만 쓴다"
+            + "(Day면 15:30~23:30, Evening이면 23:30~07:30, Night면 07:30~15:30). 내 근무 안의 시각(이미 지난 투약 포함)과 "
+            + "다음 근무가 끝난 뒤의 시각(예: Evening 근무에서 다음 날 08:30)은 쓰지 않는다. 다음 근무 시간 안에 정규 투약 시각이 있으면 그 시각과 약명을, "
+            + "없으면 다음 근무의 관찰 계획(시각)을 쓴다. 다음 근무 전달(NEXT_SHIFT) 메모에 쓰는 시각도 같은 기준이다. "
             + "관련 없는 메모의 시각도 케이스 근무 시간 안이어야 한다(Day 07:00~15:30, Evening 15:00~23:30, Night 23:00~07:30). "
             + "식사·투약 같은 일과는 그 근무 시간대에 맞는 것만 쓴다. 배식·식사 메모의 시각은 식사 시간대 안이어야 한다"
             + "(아침 06:30~09:00, 점심 11:00~13:30, 저녁 17:00~19:30; 예: 08:10 점심 배식 금지). Day는 아침·점심 배식, "
@@ -912,8 +914,8 @@ public class CaseGenerator {
     }
 
     /**
-     * 사건을 둘 시각 범위 (5분 단위). Day 08:00~13:00, Evening 16:00~17:30(저녁 정규 투약 18:30 전이라 R 행에 남은 정규 투약을 쓸 수 있음),
-     * 수면 감소처럼 늦은 상황은 Evening 20:30~21:30(이때 R 행은 근무 끝 23:30 이후).
+     * 사건을 둘 시각 범위 (5분 단위). Day 08:00~13:00, Evening 16:00~17:30(저녁 일과 전),
+     * 수면 감소처럼 늦은 상황은 Evening 20:30~21:30. R 행은 어느 경우든 다음 근무 시간의 일만 쓴다.
      */
     static String eventTime(app.domain.Shift shift, boolean late, java.util.Random random) {
         int start, end; // 분
@@ -1027,9 +1029,18 @@ public class CaseGenerator {
                 + "(예: 'HH:mm 재확인', 재평가 낱말 또는 재확인 낱말과 시각을 한 문장에)이다. sbarElements situation에는 'PRN 투여' 대신 "
                 + "'정규 투약=한글약명|영문약명'을 쓴다. task의 (2)는 '정규 투약 기록 1건'으로 쓴다. "
                 + "관찰 수치(척도 점수·체중 등)를 새로 지어내지 않고, 관찰한 행동·말·시각을 그대로 쓴다. "
-                + "하루 1번 먹는 약처럼 다음 정규 투약이 다음 날이면 R 행 time과 R 요소에는 그 시각만 HH:mm으로 쓰고('다음날' 같은 말을 time에 넣지 않는다), "
-                + "그 시각과 약명을 다음 근무 전달 메모에도 쓴다. "
+                + "다음 정규 투약이 다음 근무 시간 밖(예: 다음 날)이면 R 행과 다음 근무 전달 메모에 그 투약을 쓰지 않고, "
+                + "다음 근무 시간 안의 관찰 계획 시각을 쓴다. "
                 + "sbarElements assessment의 숫자 요소는 투약 뒤 재확인 시각(HH:mm)이나 메모에 쓴 관찰 횟수·시간(예: 손 씻기 5회, 20분)으로 한다.\n";
+    }
+
+    /** 다음 근무 시간에 정규 투약이 없는 예 (지시문 안내용) */
+    static String noMedExample(app.domain.Shift shift) {
+        return switch (shift) {
+            case EVENING -> "Evening 근무면 리튬 08:30·하루 1번 약의 다음 날 시각은 다음 근무 시간 밖";
+            case NIGHT -> "Night 근무면 저녁 18:30 투약은 다음 근무 시간 밖";
+            default -> "Day 근무에서 하루 1번 아침 약의 다음 날 시각은 다음 근무 시간 밖";
+        };
     }
 
     /** 근무 끝 시각 */
@@ -1101,8 +1112,12 @@ public class CaseGenerator {
                 .append("). 메모에 입원 일수를 쓰면 '입원 ").append(plannedHospitalDay).append("일째'로 쓴다.\n")
                 .append("근무: ").append(shiftText(plannedShift)).append(" (task에 이 근무를 쓰고, 모든 사건·메모를 이 근무 안에 둔다. shift 값은 ")
                 .append(plannedShift).append(").\n")
-                .append("SBAR R 행 시각: 사건 시각(").append(time).append(") 뒤 이 근무 안에 남은 정규 투약 시각만 쓰거나, 없으면 근무 끝(")
-                .append(shiftEnd(plannedShift)).append(") 이후 시각(예: 다음 날 08:30)을 쓴다. 이미 지난 투약 시각은 쓰지 않는다.\n");
+                .append("SBAR R 행 시각: 다음 근무 시간(").append(CaseValidator.nextShiftRange(plannedShift))
+                .append(") 안의 시각만 쓴다(사건 시각 ").append(time).append("이 속한 내 근무 안의 시각, 이미 지난 투약 시각, 그 뒤의 시각은 쓰지 않는다). ")
+                .append("다음 근무 전달 메모에 쓰는 시각도 같다. ")
+                .append("다음 근무 시간 안에 정규 투약 시각이 없으면(예: ").append(noMedExample(plannedShift))
+                .append(") 투약을 R 행·R 요소·다음 근무 전달 메모에 쓰지 않고, sbarElements recommendation 2개를 모두 그 시간 안의 관찰 계획")
+                .append("(시각 포함, 서로 다른 시각·내용, 예: 'HH:mm 수면 관찰', 'HH:mm 라운딩 때 상태 확인')으로 쓴다.\n");
         if (med != null) sb.append(observationFrame(plannedMedTime)).append(med.drugText());
         if (plannedSituation != null) {
             sb.append("상황 유형: ").append(plannedSituation.name()).append(plannedSituation.recovery() ? " (진단은 그대로, 회복기 환자)" : "")
