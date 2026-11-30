@@ -209,6 +209,8 @@ public class HomePanel extends JPanel implements Reloadable {
         refreshRecords();
         refreshSaved();
         String notice = controller.takeHomeNotice();
+        // 안내(파란색)와 오류(빨간색)를 색으로 구분한다
+        messageLabel.setForeground(notice != null ? Theme.BLUE : new Color(0xB91C1C));
         if (notice != null) messageLabel.setText(notice);
     }
 
