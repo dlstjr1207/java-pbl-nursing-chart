@@ -1,0 +1,662 @@
+{
+ "source": "식품의약품안전처_DUR품목정보 (공공데이터포털 15059486, DURPrdlstInfoService03)",
+ "fetchedAt": "2026-11-30",
+ "items": [
+  {
+   "ingredient": "Risperidone",
+   "itemSeq": "200201029",
+   "itemName": "리페리돈정2밀리그램(리스페리돈)(수출명:Riperidone Tab.2mg)",
+   "dur": {
+    "노인주의": [
+     {
+      "TYPE_NAME": "노인주의",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000422",
+      "INGR_ENG_NAME": "Risperidone",
+      "INGR_NAME": "리스페리돈",
+      "MIX_INGR": "[M086310]리스페리돈",
+      "FORM_NAME": "필름코팅정",
+      "ITEM_SEQ": "200201029",
+      "ITEM_NAME": "리페리돈정2밀리그램(리스페리돈)(수출명:Riperidone Tab.2mg)",
+      "ITEM_PERMIT_DATE": "20021031",
+      "ENTP_NAME": "환인제약(주)",
+      "CHART": "연한 오렌지색의 장방형 필름코팅정제",
+      "CLASS_CODE": "01170",
+      "CLASS_NAME": "정신신경용제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M086310]리스페리돈",
+      "NOTIFICATION_DATE": "20210715",
+      "INGR_ENG_NAME_FULL": "Risperidone(리스페리돈)",
+      "CHANGE_DATE": "20231129"
+     }
+    ],
+    "특정연령대금기": [],
+    "용량주의": [
+     {
+      "TYPE_NAME": "용량주의",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000422",
+      "INGR_ENG_NAME": "Risperidone",
+      "INGR_NAME": "리스페리돈",
+      "FORM_NAME": "필름코팅정",
+      "ITEM_SEQ": "200201029",
+      "ITEM_NAME": "리페리돈정2밀리그램(리스페리돈)(수출명:Riperidone Tab.2mg)",
+      "ITEM_PERMIT_DATE": "20021031",
+      "ENTP_NAME": "환인제약(주)",
+      "CHART": "연한 오렌지색의 장방형 필름코팅정제",
+      "CLASS_CODE": "01170",
+      "CLASS_NAME": "정신신경용제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M086310]리스페리돈",
+      "NOTIFICATION_DATE": "20141230",
+      "INGR_ENG_NAME_FULL": "Risperidone(리스페리돈)",
+      "CHANGE_DATE": "20231129"
+     }
+    ]
+   }
+  },
+  {
+   "ingredient": "Quetiapine",
+   "itemSeq": "200009022",
+   "itemName": "쎄로켈정25밀리그램(쿠에티아핀푸마르산염)",
+   "dur": {
+    "노인주의": [
+     {
+      "TYPE_NAME": "노인주의",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000583",
+      "INGR_ENG_NAME": "Quetiapine",
+      "INGR_NAME": "쿠에티아핀",
+      "MIX_INGR": "[M228429]쿠에티아핀푸마르산염",
+      "FORM_NAME": "필름코팅정",
+      "ITEM_SEQ": "200009022",
+      "ITEM_NAME": "쎄로켈정25밀리그램(쿠에티아핀푸마르산염)",
+      "ITEM_PERMIT_DATE": "20001108",
+      "ENTP_NAME": "알보젠코리아(주)",
+      "CHART": "분홍색의 원형필름코팅정  ",
+      "CLASS_CODE": "01170",
+      "CLASS_NAME": "정신신경용제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M228429]쿠에티아핀푸마르산염",
+      "NOTIFICATION_DATE": "20210715",
+      "INGR_ENG_NAME_FULL": "Quetiapine(쿠에티아핀)",
+      "CHANGE_DATE": "20250212"
+     }
+    ],
+    "특정연령대금기": [],
+    "용량주의": []
+   }
+  },
+  {
+   "ingredient": "Divalproex",
+   "itemSeq": "200209716",
+   "itemName": "데파코트서방정500밀리그램(디발프로엑스나트륨)",
+   "dur": {
+    "노인주의": [],
+    "특정연령대금기": [],
+    "용량주의": [
+     {
+      "TYPE_NAME": "용량주의",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000535",
+      "INGR_ENG_NAME": "Divalproex Sodium",
+      "INGR_NAME": "디발프로엑스나트륨",
+      "FORM_NAME": "서방성필름코팅정",
+      "ITEM_SEQ": "200209716",
+      "ITEM_NAME": "데파코트서방정500밀리그램(디발프로엑스나트륨)",
+      "ITEM_PERMIT_DATE": "20020228",
+      "ENTP_NAME": "한국애보트(유)",
+      "CHART": "회색의 타원형 서방성 정제 ",
+      "CLASS_CODE": "01130",
+      "CLASS_NAME": "항전간제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M082087]디발프로엑스나트륨",
+      "NOTIFICATION_DATE": "20141230",
+      "INGR_ENG_NAME_FULL": "Divalproex Sodium(디발프로엑스나트륨)",
+      "CHANGE_DATE": "20221112"
+     }
+    ]
+   }
+  },
+  {
+   "ingredient": "Escitalopram",
+   "itemSeq": "200410512",
+   "itemName": "렉사프로정5밀리그람(에스시탈로프람옥살산염)",
+   "dur": {
+    "노인주의": [],
+    "특정연령대금기": [],
+    "용량주의": [
+     {
+      "TYPE_NAME": "용량주의",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000035",
+      "INGR_ENG_NAME": "Escitalopram Oxalate",
+      "INGR_NAME": "에스시탈로프람옥살산염",
+      "FORM_NAME": "필름코팅정",
+      "ITEM_SEQ": "200410512",
+      "ITEM_NAME": "렉사프로정5밀리그람(에스시탈로프람옥살산염)",
+      "ITEM_PERMIT_DATE": "20041207",
+      "ENTP_NAME": "한국룬드벡(주)",
+      "CHART": "한쪽 면에 EK가 새겨진 흰색의 원형 필름코팅정제",
+      "CLASS_CODE": "01170",
+      "CLASS_NAME": "정신신경용제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M234885]에스시탈로프람옥살산염",
+      "NOTIFICATION_DATE": "20180831",
+      "INGR_ENG_NAME_FULL": "Escitalopram Oxalate(에스시탈로프람옥살산염)",
+      "CHANGE_DATE": "20220706"
+     }
+    ]
+   }
+  },
+  {
+   "ingredient": "Sertraline",
+   "itemSeq": "200003086",
+   "itemName": "셀트라정50밀리그램(설트랄린염산염)",
+   "dur": {
+    "노인주의": [],
+    "특정연령대금기": [],
+    "용량주의": [
+     {
+      "TYPE_NAME": "용량주의",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000336",
+      "INGR_ENG_NAME": "Sertraline Hydrochloride",
+      "INGR_NAME": "설트랄린염산염",
+      "FORM_NAME": "필름코팅정",
+      "ITEM_SEQ": "200003086",
+      "ITEM_NAME": "셀트라정50밀리그램(설트랄린염산염)",
+      "ITEM_PERMIT_DATE": "20001219",
+      "ENTP_NAME": "한미약품(주)",
+      "CHART": "흰색의 장방형 필름코팅정제",
+      "CLASS_CODE": "01170",
+      "CLASS_NAME": "정신신경용제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M251308]설트랄린염산염",
+      "NOTIFICATION_DATE": "20141230",
+      "INGR_ENG_NAME_FULL": "Sertraline Hydrochloride(설트랄린염산염)",
+      "CHANGE_DATE": "20240426"
+     }
+    ]
+   }
+  },
+  {
+   "ingredient": "Mirtazapine",
+   "itemSeq": "200307847",
+   "itemName": "레메론솔탭정15밀리그램(제피미르타자핀)",
+   "dur": {
+    "노인주의": [],
+    "특정연령대금기": [
+     {
+      "TYPE_NAME": "특정연령대금기",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000323",
+      "INGR_ENG_NAME": "Mirtazapine Coated",
+      "INGR_NAME": "제피미르타자핀",
+      "FORM_NAME": "구강붕해정",
+      "ITEM_SEQ": "200307847",
+      "ITEM_NAME": "레메론솔탭정15밀리그램(제피미르타자핀)",
+      "ITEM_PERMIT_DATE": "20031016",
+      "ENTP_NAME": "한국오가논(주)",
+      "CHART": "흰색의 원형 구강붕해정",
+      "CLASS_CODE": "01170",
+      "CLASS_NAME": "정신신경용제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M260571]제피미르타자핀",
+      "NOTIFICATION_DATE": "20161230",
+      "PROHBT_CONTENT": "소아 및 청소년에서의 사용 승인되지 않음.소아(7~17세) 임상시험에서 7% 이상 체중이 증가된 환자 비율이 위약군보다 높음.",
+      "INGR_ENG_NAME_FULL": "Mirtazapine Coated(제피미르타자핀)",
+      "CHANGE_DATE": "20210304"
+     }
+    ],
+    "용량주의": []
+   }
+  },
+  {
+   "ingredient": "Paroxetine",
+   "itemSeq": "199301007",
+   "itemName": "한독세로자트정20밀리그램(파록세틴염산염수화물)",
+   "dur": {
+    "노인주의": [],
+    "특정연령대금기": [],
+    "용량주의": [
+     {
+      "TYPE_NAME": "용량주의",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000353",
+      "INGR_ENG_NAME": "Paroxetine Hydrochloride Hydrate",
+      "INGR_NAME": "파록세틴염산염수화물",
+      "FORM_NAME": "필름코팅정",
+      "ITEM_SEQ": "199301007",
+      "ITEM_NAME": "한독세로자트정20밀리그램(파록세틴염산염수화물)",
+      "ITEM_PERMIT_DATE": "19931120",
+      "ENTP_NAME": "(주)한독",
+      "CHART": "양쪽이 불룩한 백색의 장방형 필름 정제",
+      "CLASS_CODE": "01170",
+      "CLASS_NAME": "정신신경용제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M222896]파록세틴염산염수화물",
+      "NOTIFICATION_DATE": "20141230",
+      "INGR_ENG_NAME_FULL": "Paroxetine Hydrochloride Hydrate(파록세틴염산염수화물)",
+      "CHANGE_DATE": "20210108"
+     }
+    ]
+   }
+  },
+  {
+   "ingredient": "Alprazolam",
+   "itemSeq": "198702202",
+   "itemName": "알프람정0.5밀리그램(알프라졸람)",
+   "dur": {
+    "노인주의": [
+     {
+      "TYPE_NAME": "노인주의",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000660",
+      "INGR_ENG_NAME": "Alprazolam",
+      "INGR_NAME": "알프라졸람",
+      "MIX_INGR": "[M211313]알프라졸람",
+      "FORM_NAME": "나정",
+      "ITEM_SEQ": "198702202",
+      "ITEM_NAME": "알프람정0.5밀리그램(알프라졸람)",
+      "ITEM_PERMIT_DATE": "19870530",
+      "ENTP_NAME": "환인제약(주)",
+      "CHART": "연한 주황색의 타원형 정제",
+      "CLASS_CODE": "01170",
+      "CLASS_NAME": "정신신경용제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M211313]알프라졸람",
+      "NOTIFICATION_DATE": "20261112",
+      "INGR_ENG_NAME_FULL": "Alprazolam(알프라졸람)"
+     }
+    ],
+    "특정연령대금기": [],
+    "용량주의": []
+   }
+  },
+  {
+   "ingredient": "Fluoxetine",
+   "itemSeq": "199701295",
+   "itemName": "푸록틴캡슐20밀리그램(플루옥세틴염산염)",
+   "dur": {
+    "노인주의": [],
+    "특정연령대금기": [],
+    "용량주의": [
+     {
+      "TYPE_NAME": "용량주의",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000516",
+      "INGR_ENG_NAME": "Fluoxetine Hydrochloride",
+      "INGR_NAME": "플루옥세틴염산염",
+      "FORM_NAME": "경질캡슐제, 산제",
+      "ITEM_SEQ": "199701295",
+      "ITEM_NAME": "푸록틴캡슐20밀리그램(플루옥세틴염산염)",
+      "ITEM_PERMIT_DATE": "19971021",
+      "ENTP_NAME": "명인제약(주)",
+      "CHART": "흰색 ~ 회백색의 가루가 든 상부 녹색, 하부 미황색의 경질캡슐",
+      "CLASS_CODE": "01170",
+      "CLASS_NAME": "정신신경용제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M222903]플루옥세틴염산염",
+      "NOTIFICATION_DATE": "20141230",
+      "INGR_ENG_NAME_FULL": "Fluoxetine Hydrochloride(플루옥세틴염산염)",
+      "CHANGE_DATE": "20240327"
+     }
+    ]
+   }
+  },
+  {
+   "ingredient": "Methylphenidate",
+   "itemSeq": "201111086",
+   "itemName": "메디키넷리타드캡슐5mg(메틸페니데이트염산염)",
+   "dur": {
+    "노인주의": [
+     {
+      "TYPE_NAME": "노인주의",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000229",
+      "INGR_ENG_NAME": "Methylphenidate",
+      "INGR_NAME": "메틸페니데이트",
+      "MIX_INGR": "[M223025]메틸페니데이트염산염/[M223025]메틸페니데이트염산염",
+      "FORM_NAME": "장용성캡슐제, 펠렛",
+      "ITEM_SEQ": "201111086",
+      "ITEM_NAME": "메디키넷리타드캡슐5mg(메틸페니데이트염산염)",
+      "ITEM_PERMIT_DATE": "20111222",
+      "ENTP_NAME": "명인제약(주)",
+      "CHART": "속방의 흰색 펠렛과 장용의 파란색 펠렛이 든 상하부 흰색의 경질 캡슐제",
+      "CLASS_CODE": "01150",
+      "CLASS_NAME": "각성제,흥분제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M223025]메틸페니데이트염산염/[M223025]메틸페니데이트염산염",
+      "NOTIFICATION_DATE": "20261112",
+      "INGR_ENG_NAME_FULL": "Methylphenidate(메틸페니데이트)"
+     }
+    ],
+    "특정연령대금기": [
+     {
+      "TYPE_NAME": "특정연령대금기",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000229",
+      "INGR_ENG_NAME": "Methylphenidate Hydrochloride",
+      "INGR_NAME": "메틸페니데이트염산염",
+      "FORM_NAME": "장용성캡슐제, 펠렛",
+      "ITEM_SEQ": "201111086",
+      "ITEM_NAME": "메디키넷리타드캡슐5mg(메틸페니데이트염산염)",
+      "ITEM_PERMIT_DATE": "20111222",
+      "ENTP_NAME": "명인제약(주)",
+      "CHART": "속방의 흰색 펠렛과 장용의 파란색 펠렛이 든 상하부 흰색의 경질 캡슐제",
+      "CLASS_CODE": "01150",
+      "CLASS_NAME": "각성제,흥분제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M223025]메틸페니데이트염산염/[M223025]메틸페니데이트염산염",
+      "NOTIFICATION_DATE": "20140109",
+      "PROHBT_CONTENT": "안전성 및 유효성 미확립",
+      "INGR_ENG_NAME_FULL": "Methylphenidate Hydrochloride(메틸페니데이트염산염)"
+     }
+    ],
+    "용량주의": [
+     {
+      "TYPE_NAME": "용량주의",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000229",
+      "INGR_ENG_NAME": "Methylphenidate Hydrochloride",
+      "INGR_NAME": "메틸페니데이트염산염",
+      "FORM_NAME": "장용성캡슐제, 펠렛",
+      "ITEM_SEQ": "201111086",
+      "ITEM_NAME": "메디키넷리타드캡슐5mg(메틸페니데이트염산염)",
+      "ITEM_PERMIT_DATE": "20111222",
+      "ENTP_NAME": "명인제약(주)",
+      "CHART": "속방의 흰색 펠렛과 장용의 파란색 펠렛이 든 상하부 흰색의 경질 캡슐제",
+      "CLASS_CODE": "01150",
+      "CLASS_NAME": "각성제,흥분제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M223025]메틸페니데이트염산염/[M223025]메틸페니데이트염산염",
+      "NOTIFICATION_DATE": "20240809",
+      "INGR_ENG_NAME_FULL": "Methylphenidate Hydrochloride(메틸페니데이트염산염)"
+     }
+    ]
+   }
+  },
+  {
+   "ingredient": "Atomoxetine",
+   "itemSeq": "201306366",
+   "itemName": "환인아토목세틴캡슐10밀리그램(아토목세틴염산염)",
+   "dur": {
+    "노인주의": [],
+    "특정연령대금기": [
+     {
+      "TYPE_NAME": "특정연령대금기",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000552",
+      "INGR_ENG_NAME": "Atomoxetine Hydrochloride",
+      "INGR_NAME": "아토목세틴염산염",
+      "FORM_NAME": "경질캡슐제, 산제",
+      "ITEM_SEQ": "201306366",
+      "ITEM_NAME": "환인아토목세틴캡슐10밀리그램(아토목세틴염산염)",
+      "ITEM_PERMIT_DATE": "20130322",
+      "ENTP_NAME": "환인제약(주)",
+      "CHART": "흰색의 가루가 든 상부 흰색, 하부 흰색의 경질캡슐",
+      "CLASS_CODE": "01190",
+      "CLASS_NAME": "기타의 중추신경용약",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M246680]아토목세틴염산염",
+      "NOTIFICATION_DATE": "20140109",
+      "PROHBT_CONTENT": "안전성 및 유효성 미확립",
+      "INGR_ENG_NAME_FULL": "Atomoxetine Hydrochloride(아토목세틴염산염)",
+      "CHANGE_DATE": "20260511"
+     }
+    ],
+    "용량주의": []
+   }
+  },
+  {
+   "ingredient": "Naltrexone",
+   "itemSeq": "199700692",
+   "itemName": "레비아정(날트렉손염산염)",
+   "dur": {
+    "노인주의": [],
+    "특정연령대금기": [],
+    "용량주의": []
+   }
+  },
+  {
+   "ingredient": "Acamprosate",
+   "itemSeq": "200501241",
+   "itemName": "환인아캄프로세이트정(아캄프로세이트칼슘)",
+   "dur": {
+    "노인주의": [],
+    "특정연령대금기": [
+     {
+      "TYPE_NAME": "특정연령대금기",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000033",
+      "INGR_ENG_NAME": "Acamprosate Calcium",
+      "INGR_NAME": "아캄프로세이트칼슘",
+      "FORM_NAME": "장용성필름코팅정",
+      "ITEM_SEQ": "200501241",
+      "ITEM_NAME": "환인아캄프로세이트정(아캄프로세이트칼슘)",
+      "ITEM_PERMIT_DATE": "20051213",
+      "ENTP_NAME": "환인제약(주)",
+      "CHART": "백색 원형의 장용성 필름코팅정제",
+      "CLASS_CODE": "01190",
+      "CLASS_NAME": "기타의 중추신경용약",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M102626]아캄프로세이트칼슘",
+      "NOTIFICATION_DATE": "20190522",
+      "PROHBT_CONTENT": "65세 이상에서 안전성 및 유효성 미확립. 연령이 높아질 수록 신장기능이 저하되어 이 약이 축적될 수 있음.",
+      "INGR_ENG_NAME_FULL": "Acamprosate Calcium(아캄프로세이트칼슘)",
+      "CHANGE_DATE": "20120128"
+     }
+    ],
+    "용량주의": []
+   }
+  },
+  {
+   "ingredient": "Diazepam",
+   "itemSeq": "197700525",
+   "itemName": "대원디아제팜정2밀리그램(수출명:디아잠정2밀리그램)(수출명2:트레즈콘정2밀리그램)",
+   "dur": {
+    "노인주의": [
+     {
+      "TYPE_NAME": "노인주의",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000090",
+      "INGR_ENG_NAME": "Diazepam",
+      "INGR_NAME": "디아제팜",
+      "MIX_INGR": "[M040102]디아제팜",
+      "FORM_NAME": "나정",
+      "ITEM_SEQ": "197700525",
+      "ITEM_NAME": "대원디아제팜정2밀리그램(수출명:디아잠정2밀리그램)(수출명2:트레즈콘정2밀리그램)",
+      "ITEM_PERMIT_DATE": "19770512",
+      "ENTP_NAME": "대원제약(주)",
+      "CHART": "백색의 원형 정제",
+      "CLASS_CODE": "01170",
+      "CLASS_NAME": "정신신경용제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M040102]디아제팜",
+      "NOTIFICATION_DATE": "20150728",
+      "PROHBT_CONTENT": "노인에서의 장기지속형 벤조다이아제핀 사용은 운동실조, 과진정 등이 나타나기 쉬움으로 소량부터 신중투여",
+      "INGR_ENG_NAME_FULL": "Diazepam(디아제팜)"
+     }
+    ],
+    "특정연령대금기": [
+     {
+      "TYPE_NAME": "특정연령대금기",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000090",
+      "INGR_ENG_NAME": "Diazepam",
+      "INGR_NAME": "디아제팜",
+      "FORM_NAME": "나정",
+      "ITEM_SEQ": "197700525",
+      "ITEM_NAME": "대원디아제팜정2밀리그램(수출명:디아잠정2밀리그램)(수출명2:트레즈콘정2밀리그램)",
+      "ITEM_PERMIT_DATE": "19770512",
+      "ENTP_NAME": "대원제약(주)",
+      "CHART": "백색의 원형 정제",
+      "CLASS_CODE": "01170",
+      "CLASS_NAME": "정신신경용제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M040102]디아제팜",
+      "NOTIFICATION_DATE": "20140109",
+      "PROHBT_CONTENT": "안전성 유효성 미확립",
+      "INGR_ENG_NAME_FULL": "Diazepam(디아제팜)"
+     }
+    ],
+    "용량주의": []
+   }
+  },
+  {
+   "ingredient": "Chlordiazepoxide",
+   "itemSeq": "198100697",
+   "itemName": "리버티정10밀리그램(클로르디아제폭시드염산염)",
+   "dur": {
+    "노인주의": [
+     {
+      "TYPE_NAME": "노인주의",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000056",
+      "INGR_ENG_NAME": "Chlordiazepoxide",
+      "INGR_NAME": "클로르디아제폭시드",
+      "MIX_INGR": "[M223206]클로르디아제폭시드염산염",
+      "FORM_NAME": "당의정",
+      "ITEM_SEQ": "198100697",
+      "ITEM_NAME": "리버티정10밀리그램(클로르디아제폭시드염산염)",
+      "ITEM_PERMIT_DATE": "19811214",
+      "ENTP_NAME": "환인제약(주)",
+      "CHART": "연록색의 원형 당의정",
+      "CLASS_CODE": "01170",
+      "CLASS_NAME": "정신신경용제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M223206]클로르디아제폭시드염산염",
+      "NOTIFICATION_DATE": "20150728",
+      "PROHBT_CONTENT": "노인에서의 장기지속형 벤조다이아제핀 사용은 운동실조, 과진정 등이 나타나기 쉬움으로 소량부터 신중투여",
+      "INGR_ENG_NAME_FULL": "Chlordiazepoxide(클로르디아제폭시드)"
+     }
+    ],
+    "특정연령대금기": [],
+    "용량주의": [
+     {
+      "TYPE_NAME": "용량주의",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000056",
+      "INGR_ENG_NAME": "Chlordiazepoxide Hydrochloride",
+      "INGR_NAME": "클로르디아제폭시드염산염",
+      "FORM_NAME": "당의정",
+      "ITEM_SEQ": "198100697",
+      "ITEM_NAME": "리버티정10밀리그램(클로르디아제폭시드염산염)",
+      "ITEM_PERMIT_DATE": "19811214",
+      "ENTP_NAME": "환인제약(주)",
+      "CHART": "연록색의 원형 당의정",
+      "CLASS_CODE": "01170",
+      "CLASS_NAME": "정신신경용제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M223206]클로르디아제폭시드염산염",
+      "NOTIFICATION_DATE": "20141230",
+      "INGR_ENG_NAME_FULL": "Chlordiazepoxide Hydrochloride(클로르디아제폭시드염산염)"
+     }
+    ]
+   }
+  },
+  {
+   "ingredient": "Lorazepam",
+   "itemSeq": "197900543",
+   "itemName": "아티반정0.5밀리그람(로라제팜)",
+   "dur": {
+    "노인주의": [
+     {
+      "TYPE_NAME": "노인주의",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000218",
+      "INGR_ENG_NAME": "Lorazepam",
+      "INGR_NAME": "로라제팜",
+      "MIX_INGR": "[M088374]로라제팜",
+      "FORM_NAME": "나정",
+      "ITEM_SEQ": "197900543",
+      "ITEM_NAME": "아티반정0.5밀리그람(로라제팜)",
+      "ITEM_PERMIT_DATE": "19790702",
+      "ENTP_NAME": "일동제약(주)",
+      "CHART": "황색 정제",
+      "CLASS_CODE": "01170",
+      "CLASS_NAME": "정신신경용제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M088374]로라제팜",
+      "NOTIFICATION_DATE": "20261112",
+      "INGR_ENG_NAME_FULL": "Lorazepam(로라제팜)"
+     }
+    ],
+    "특정연령대금기": [],
+    "용량주의": [
+     {
+      "TYPE_NAME": "용량주의",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000218",
+      "INGR_ENG_NAME": "Lorazepam",
+      "INGR_NAME": "로라제팜",
+      "FORM_NAME": "나정",
+      "ITEM_SEQ": "197900543",
+      "ITEM_NAME": "아티반정0.5밀리그람(로라제팜)",
+      "ITEM_PERMIT_DATE": "19790702",
+      "ENTP_NAME": "일동제약(주)",
+      "CHART": "황색 정제",
+      "CLASS_CODE": "01170",
+      "CLASS_NAME": "정신신경용제",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M088374]로라제팜",
+      "NOTIFICATION_DATE": "20150507",
+      "INGR_ENG_NAME_FULL": "Lorazepam(로라제팜)"
+     }
+    ]
+   }
+  },
+  {
+   "ingredient": "Donepezil",
+   "itemSeq": "200000796",
+   "itemName": "아리셉트정5밀리그램(도네페질염산염)",
+   "dur": {
+    "노인주의": [],
+    "특정연령대금기": [],
+    "용량주의": []
+   }
+  },
+  {
+   "ingredient": "Rivastigmine",
+   "itemSeq": "200008769",
+   "itemName": "엑셀론캡슐1.5밀리그램(리바스티그민타르타르산염)",
+   "dur": {
+    "노인주의": [],
+    "특정연령대금기": [],
+    "용량주의": []
+   }
+  },
+  {
+   "ingredient": "Memantine",
+   "itemSeq": "200308324",
+   "itemName": "에빅사정(메만틴염산염)",
+   "dur": {
+    "노인주의": [],
+    "특정연령대금기": [],
+    "용량주의": [
+     {
+      "TYPE_NAME": "용량주의",
+      "MIX_TYPE": "단일",
+      "INGR_CODE": "D000318",
+      "INGR_ENG_NAME": "Memantine Hydrochloride",
+      "INGR_NAME": "메만틴염산염",
+      "FORM_NAME": "필름코팅정",
+      "ITEM_SEQ": "200308324",
+      "ITEM_NAME": "에빅사정(메만틴염산염)",
+      "ITEM_PERMIT_DATE": "20030918",
+      "ENTP_NAME": "한국룬드벡(주)",
+      "CHART": "양쪽 면에 분할선이 있고, 한쪽 면에는 M이, 다른 쪽 면에는 1, 0이 새겨진 연한 노랑에서 노란색의 타원형 필름코팅정제",
+      "CLASS_CODE": "01190",
+      "CLASS_NAME": "기타의 중추신경용약",
+      "ETC_OTC_NAME": "전문의약품",
+      "MAIN_INGR": "[M242614]메만틴염산염",
+      "NOTIFICATION_DATE": "20141230",
+      "INGR_ENG_NAME_FULL": "Memantine Hydrochloride(메만틴염산염)",
+      "CHANGE_DATE": "20201207"
+     }
+    ]
+   }
+  }
+ ]
+}
