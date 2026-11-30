@@ -19,6 +19,7 @@ import java.util.List;
  * @param evidenceId   근거표 ID (예: E-20)
  * @param note         비고 (예: 허가 외 사용 설명)
  * @param tabletStrengths 근거표에서 확인한 허가 제품의 정제 함량 (처방 표기의 정제 개수 1T에 쓴다, D38)
+ * @param elderlyCaution  DUR 노인주의 약인지 (65세 이상 케이스에는 쓰지 않는다, D43)
  */
 public record AllowedDrug(
         String name,
@@ -33,12 +34,18 @@ public record AllowedDrug(
         List<Double> prnDoses,
         String evidenceId,
         String note,
-        List<Double> tabletStrengths) {
+        List<Double> tabletStrengths,
+        Boolean elderlyCaution) {
 
     public AllowedDrug {
         aliases = aliases == null ? List.of() : List.copyOf(aliases);
         prnDoses = prnDoses == null ? List.of() : List.copyOf(prnDoses);
         tabletStrengths = tabletStrengths == null ? List.of() : List.copyOf(tabletStrengths);
+    }
+
+    /** DUR 노인주의 약인지 */
+    public boolean forElderlyCaution() {
+        return Boolean.TRUE.equals(elderlyCaution);
     }
 
     /** 처방 약명이 이 약인지 (이름·별칭이 들어 있는지, 대소문자·띄어쓰기 무시). */

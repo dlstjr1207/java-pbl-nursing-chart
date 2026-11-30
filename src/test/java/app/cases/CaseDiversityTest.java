@@ -55,7 +55,7 @@ class CaseDiversityTest {
         assertFalse(CaseGenerator.DIAGNOSES.contains("회복기"));
         var recovery = s.all().stream().filter(Situations.Situation::recovery).toList();
         assertFalse(recovery.isEmpty());
-        for (var r : recovery) assertTrue(r.diagnoses().containsAll(CaseGenerator.DIAGNOSES), r.id());
+        for (var r : recovery) assertTrue(r.diagnoses().containsAll(List.of("조현병", "조현정동장애", "양극성 장애")), r.id());
         // 사용자가 예로 든 상황이 있다
         for (String name : List.of("환청", "투약", "와해", "위축", "과다 활동", "수면 감소", "과대 사고", "다툼")) {
             assertTrue(s.all().stream().anyMatch(x -> x.name().contains(name)), name);

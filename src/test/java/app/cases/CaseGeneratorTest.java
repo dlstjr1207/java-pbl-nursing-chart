@@ -35,6 +35,18 @@ class CaseGeneratorTest {
             CaseGeneratorTest.class.getClassLoader(), "cases/allowed-drugs-test.json");
 
     /** 준비한 응답을 차례로 돌려주는 가짜 전송 (다 쓰면 마지막 응답 반복) */
+    /** 합성 케이스의 진단(합성 진단)과 테스트 약 (D43 진단 검사용) */
+    static final Diagnoses TEST_DIAGNOSES = new Diagnoses(List.of(new Diagnoses.Diagnosis("합성 진단", List.of("옛 합성 진단"), "PRN", 20, 60,
+            List.of(new Diagnoses.RegularDrug("테스트약A", null, null, null, null), new Diagnoses.RegularDrug("테스트약B", null, null, null, null),
+                    new Diagnoses.RegularDrug("TestDrugA", null, null, null, null)),
+            List.of("테스트약A", "테스트약B", "TestDrugA"), null)));
+    /** 합성 진단의 상황 유형 (D41·D43) */
+    static final Situations TEST_SITUATIONS = new Situations(List.of(
+            new Situations.Situation("TEST_A", "합성 상황 A", null, List.of("합성 진단"), "합성 장면 A", null),
+            new Situations.Situation("TEST_B", "합성 상황 B", null, List.of("합성 진단"), "합성 장면 B", null),
+            new Situations.Situation("TEST_C", "합성 상황 C", null, List.of("합성 진단"), "합성 장면 C", null),
+            new Situations.Situation("TEST_D", "합성 상황 D", null, List.of("합성 진단"), "합성 장면 D", null)));
+
     static final class Fake implements AiTransport {
         final List<String> contents = new ArrayList<>();
         final List<String> prompts = new ArrayList<>();
@@ -102,7 +114,8 @@ class CaseGeneratorTest {
 
     static CaseGenerator generator(AiConfig cfg, Fake f, AllowedDrugs allowed, int max) {
         return new CaseGenerator(new AiClient(cfg, f), new CaseValidator(allowed),
-                new CaseLoader(CaseGeneratorTest.class.getClassLoader()), max).withPause(ms -> { }); // 실패 뒤 쉬기 없이
+                new CaseLoader(CaseGeneratorTest.class.getClassLoader()), max).withPause(ms -> { }) // 실패 뒤 쉬기 없이
+                .withDiagnoses(TEST_DIAGNOSES).withSituations(TEST_SITUATIONS);
     }
 
     @Test
@@ -113,7 +126,8 @@ class CaseGeneratorTest {
             Fake f = new Fake();
             f.contents.add(caseJson("테스트약A", "3")); // 응답은 2026-10-20, 10일째
             CaseGenerator g = new CaseGenerator(new AiClient(ON, f), new CaseValidator(ALLOWED),
-                    new CaseLoader(CaseGeneratorTest.class.getClassLoader()), 3, new java.util.Random(seed));
+                    new CaseLoader(CaseGeneratorTest.class.getClassLoader()), 3, new java.util.Random(seed))
+                    .withDiagnoses(TEST_DIAGNOSES).withSituations(TEST_SITUATIONS);
             CaseGenerator.Result r = g.generate();
             assertTrue(r.generated(), r.problems().toString());
             java.time.LocalDate shift = g.plannedShiftDate();
@@ -320,7 +334,7 @@ class CaseGeneratorTest {
         assertTrue(seen.size() > 1, "조건이 매번 같으면 안 됨: " + seen);
         String c = g1.conditions();
         assertTrue(c.contains("금지: 이름 '김하늘', 나이 28세, 병실 '501-1호'"), c);
-        assertTrue(c.contains("조현병, 조현정동장애, 양극성 장애"));
+        assertTrue(c.contains("진단은 위 진단 이름 그대로 쓴다"), c); // D43: 진단은 diagnoses.json에서 고른다
     }
 
     @Test
@@ -487,7 +501,7 @@ class CaseGeneratorTest {
         assertEquals(3, new java.util.HashSet<>(places).size(), places.toString());
         assertEquals(3, new java.util.HashSet<>(surnames).size(), surnames.toString());
         String c4 = g.conditions();
-        assertTrue(c4.matches("(?s).*병실 [2-7]0[1-8]호, 진단 (조현병|조현정동장애|양극성 장애)\\..*"), c4);
+        assertTrue(c4.matches("(?s).*병실 [2-7]0[1-8]호, 진단 (" + String.join("|", CaseGenerator.DIAGNOSES) + ")\\..*"), c4);
 
         // 같은 생성기로 같은 이름·장소가 다시 오면 거부하고 다시 요청한다
         Fake f = new Fake();

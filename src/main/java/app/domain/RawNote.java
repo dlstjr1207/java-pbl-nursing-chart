@@ -26,6 +26,8 @@ public record RawNote(String time, String text, boolean irrelevant, List<String>
     public static final String INTERVENTION = "INTERVENTION";
     /** PRN 투약 */
     public static final String PRN = "PRN";
+    /** 정규 투약 (관찰 중심 틀, D43) */
+    public static final String MED = "MED";
     /** 재평가 */
     public static final String REASSESS = "REASSESS";
     /** 활력징후 */
@@ -38,7 +40,7 @@ public record RawNote(String time, String text, boolean irrelevant, List<String>
     /** 종류 코드 → 한국어 이름 (문서·검사 메시지용) */
     public static final Map<String, String> KIND_NAMES = Map.of(
             HANDOFF, "인계", EVENT, "사건 관찰", SPEECH, "환자 말", INTERVENTION, "간호 중재", PRN, "PRN 투약",
-            REASSESS, "재평가", VITALS, "활력징후", NEXT_SHIFT, "다음 근무 전달", IRRELEVANT, "관련 없음");
+            MED, "정규 투약", REASSESS, "재평가", VITALS, "활력징후", NEXT_SHIFT, "다음 근무 전달", IRRELEVANT, "관련 없음");
 
     public RawNote {
         cues = Lists.copy(cues);
