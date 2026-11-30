@@ -47,6 +47,13 @@ public class AppState {
     private boolean reviewing;
     /** 이번 실습의 정신상태 평가 (D38, 적지 않았으면 null) */
     private app.domain.MentalStatus mentalStatus;
+    /** 지금 실습 중인 AI 환자가 '내가 만든 AI 환자' 목록에 저장되어 있는지 (D40) */
+    private boolean currentCaseSaved;
+    /** 개인 메인에 한 번 보일 안내 (AI 환자 실습에서 돌아왔을 때) */
+    private String homeNotice;
+
+    /** AI 환자 실습에서 개인 메인으로 갈 때 안내 (D40) */
+    public static final String SAVED_CASE_NOTICE = "이 AI 환자는 '내가 만든 AI 환자' 목록에 저장되어 있어 다시 열 수 있습니다.";
 
     /** 읽기 전용 화면에서 저장·제출을 막을 때 보이는 문구 */
     public static final String REVIEW_LOCKED = "제출한 기록 보기 중에는 기록을 고치거나 다시 제출할 수 없습니다.";
@@ -64,6 +71,18 @@ public class AppState {
     /** 실습 중에 학생이 작성해 둔 관찰·투약 기록이 있는지 (제출 전이라 이동하면 사라진다). */
     public boolean hasStudentRecords() {
         return !reviewing && currentCase != null && (!studentObservations.isEmpty() || !studentMedications.isEmpty());
+    }
+
+    /** 진행 중인 실습이 '내가 만든 AI 환자' 목록에 저장된 AI 환자인지 (제출한 기록 보기는 제외) */
+    public boolean savedCaseInPractice() {
+        return currentCaseSaved && !reviewing && currentCase != null;
+    }
+
+    /** 개인 메인에 보일 안내를 꺼낸다 (한 번 보이면 지운다, 없으면 null). */
+    public String takeHomeNotice() {
+        String n = homeNotice;
+        homeNotice = null;
+        return n;
     }
 
     /** 제출한 기록 보기 중인지 (환자 정보·관찰·투약·SBAR가 읽기 전용) */
@@ -102,6 +121,7 @@ public class AppState {
 
     private void endPractice() {
         currentCase = null;
+        currentCaseSaved = false;
         practiceStartedAt = null;
         reviewing = false;
         mentalStatus = null;
@@ -126,7 +146,16 @@ public class AppState {
 
     /** 실습 케이스를 정하고 환자 정보 화면으로 이동한다. */
     public void startPractice(PatientCase patientCase) {
+        startPractice(patientCase, false);
+    }
+
+    /**
+     * 실습 케이스를 정하고 환자 정보 화면으로 이동한다.
+     * savedInList: 이 케이스가 '내가 만든 AI 환자' 목록에 저장되어 있는지 (개인 메인으로 갈 때 안내한다).
+     */
+    public void startPractice(PatientCase patientCase, boolean savedInList) {
         if (userName == null) throw new IllegalStateException("로그인이 필요합니다.");
+        this.currentCaseSaved = savedInList && patientCase != null && patientCase.source() == CaseSource.AI_GENERATED;
         this.reviewing = false; // 새 실습은 다시 입력할 수 있다
         this.currentCase = patientCase;
         this.practiceStartedAt = java.time.LocalDateTime.now();
@@ -183,7 +212,11 @@ public class AppState {
     /** 이동한다. 불가능하면 현재 화면을 유지하고 false를 돌려준다. */
     public boolean go(Screen target) {
         if (!canGo(target)) return false;
-        if (target == Screen.HOME) endPractice(); // 개인 메인으로 돌아가면 실습 종료
+        if (target == Screen.HOME) {
+            // 저장해 둔 AI 환자 실습에서 나가면, 기록이 없어도 다시 열 수 있다고 알린다 (D40)
+            if (current != Screen.HOME && savedCaseInPractice()) homeNotice = SAVED_CASE_NOTICE;
+            endPractice(); // 개인 메인으로 돌아가면 실습 종료
+        }
         current = target;
         return true;
     }

@@ -515,4 +515,134 @@ class CaseGeneratorTest {
         assertEquals(2, f.calls);
         assertTrue(f.prompts.get(1).contains("narrative에 정답 키 기호"), f.prompts.get(1));
     }
+
+    // ---- D40: 내가 만든 AI 환자 저장·다시 열기 ----
+
+    private static HomeController savingHome(AppState state, Fake f, app.storage.GeneratedCaseStore store, String[] who, int max) {
+        return new HomeController(state, new CaseLoader(CaseGeneratorTest.class.getClassLoader()),
+                generator(ON, f, ALLOWED, max), store, () -> who[0]);
+    }
+
+    @Test
+    void AI_환자는_저장되어_메인으로_가도_목록에서_다시_연다(@TempDir Path dir) {
+        Fake f = new Fake();
+        f.contents.add(caseJson("테스트약A", "3"));
+        var store = new app.storage.GeneratedCaseStore(dir.resolve("generated"));
+        AppState state = new AppState();
+        state.login("학생1");
+        String[] who = {"student1"};
+        HomeController home = savingHome(state, f, store, who, 3);
+        home.setClock(() -> java.time.LocalDateTime.of(2026, 11, 30, 10, 5));
+        assertNull(home.startGeneratedPractice());
+        PatientCase made = state.currentCase();
+        assertEquals(CaseSource.AI_GENERATED, made.source());
+        // 파일 위치: generated/<로그인ID>/<케이스ID>.json
+        assertTrue(Files.isRegularFile(dir.resolve("generated/student1/" + made.id() + ".json")));
+        assertTrue(state.savedCaseInPractice());
+
+        // 기록 없이 개인 메인으로 가면 사라지지만 안내가 나온다
+        assertTrue(state.go(Screen.HOME));
+        assertNull(state.currentCase());
+        assertEquals(AppState.SAVED_CASE_NOTICE, home.takeHomeNotice());
+        assertNull(home.takeHomeNotice()); // 한 번만
+
+        // 목록에서 다시 열면 같은 환자로 새 실습
+        var list = home.savedCases();
+        assertEquals(1, list.size());
+        assertEquals(made.id(), list.get(0).caseId());
+        assertEquals(made.patient().name(), list.get(0).patientName());
+        assertTrue(HomeController.savedLine(list.get(0)).endsWith(made.id() + " · 2026-11-30 10:05 만듦"), HomeController.savedLine(list.get(0)));
+        assertNull(home.startSaved(made.id()));
+        assertEquals(Screen.PATIENT, state.current());
+        assertEquals(made, state.currentCase());
+        assertTrue(state.studentObservations().isEmpty());
+        assertTrue(state.notices().contains(AppState.AI_NOTICE));
+    }
+
+    @Test
+    void 생성에_실패해_PC01로_돌아가면_저장하지_않는다(@TempDir Path dir) {
+        Fake f = new Fake();
+        f.contents.add("망가진 응답");
+        var store = new app.storage.GeneratedCaseStore(dir.resolve("generated"));
+        AppState state = new AppState();
+        state.login("학생1");
+        HomeController home = savingHome(state, f, store, new String[] {"student1"}, 2);
+        assertNotNull(home.startGeneratedPractice());
+        assertEquals("PC-01", state.currentCase().id());
+        assertTrue(home.savedCases().isEmpty());
+        assertFalse(state.savedCaseInPractice());
+        assertTrue(state.go(Screen.HOME));
+        assertNull(home.takeHomeNotice()); // 기본 케이스는 안내 없음
+        // 기본 케이스는 저장소가 받지도 않는다
+        assertFalse(store.save("student1", new CaseLoader().load("PC-01"), java.time.LocalDateTime.now()));
+    }
+
+    @Test
+    void 만든_AI_환자는_만든_사용자에게만_보인다(@TempDir Path dir) {
+        var store = new app.storage.GeneratedCaseStore(dir.resolve("generated"));
+        String[] who = {"student1"};
+        AppState state = new AppState();
+        state.login("학생1");
+        Fake f = new Fake();
+        f.contents.add(caseJson("테스트약A", "3"));
+        HomeController home = savingHome(state, f, store, who, 3);
+        assertNull(home.startGeneratedPractice());
+        String id1 = state.currentCase().id();
+        state.go(Screen.HOME);
+        state.logout();
+
+        who[0] = "student2";
+        state.login("학생2");
+        assertTrue(home.savedCases().isEmpty());
+        assertNotNull(home.startSaved(id1)); // 남의 환자는 아이디를 알아도 못 연다
+        assertEquals(Screen.HOME, state.current());
+
+        who[0] = "student1";
+        assertEquals(List.of(id1), home.savedCases().stream().map(app.storage.GeneratedCaseStore.Saved::caseId).toList());
+        // 로그인 전이면 빈 목록
+        who[0] = null;
+        assertTrue(home.savedCases().isEmpty());
+    }
+
+    @Test
+    void 지우면_파일만_없어지고_제출한_기록은_남는다(@TempDir Path dir) {
+        var store = new app.storage.GeneratedCaseStore(dir.resolve("generated"));
+        String[] who = {"student1"};
+        AppState state = new AppState();
+        state.login("학생1");
+        Fake f = new Fake();
+        f.contents.add(caseJson("테스트약A", "3"));
+        HomeController home = savingHome(state, f, store, who, 3);
+        assertNull(home.startGeneratedPractice());
+        PatientCase made = state.currentCase();
+        // 이 환자로 제출한 기록 (원문을 따로 갖고 있다)
+        InMemoryAttemptRepository repo = new InMemoryAttemptRepository();
+        Attempt saved = repo.save(new Attempt(null, 1L, made.id(), made.source(), DomainJson.toJson(made),
+                java.time.LocalDateTime.now(), null, null, null, null, null, null, null));
+        state.go(Screen.HOME);
+
+        var s = home.savedCases().get(0);
+        assertTrue(HomeController.deleteConfirmText(s).contains("이미 제출한 실습 기록은 그대로"));
+        assertTrue(home.deleteSaved(made.id()));
+        assertTrue(home.savedCases().isEmpty());
+        assertFalse(home.deleteSaved(made.id()));
+        assertNotNull(home.startSaved(made.id()));
+        assertEquals(made, CaseGenerator.restore(repo.findById(1L, saved.attemptId()).orElseThrow()));
+    }
+
+    @Test
+    void 목록은_최근_것이_위이고_이상한_아이디는_거부한다(@TempDir Path dir) {
+        var store = new app.storage.GeneratedCaseStore(dir.resolve("generated"));
+        Fake f = new Fake();
+        f.contents.add(caseJson("테스트약A", "3"));
+        PatientCase c = generator(ON, f, ALLOWED, 3).generate().patientCase();
+        PatientCase older = DomainJson.fromJson(DomainJson.toJson(c).replace(c.id(), "GEN-20260101-0000"), PatientCase.class);
+        assertTrue(store.save("student1", older, java.time.LocalDateTime.of(2026, 1, 1, 0, 0)));
+        assertTrue(store.save("student1", c, java.time.LocalDateTime.of(2026, 11, 30, 9, 0)));
+        assertEquals(List.of(c.id(), "GEN-20260101-0000"),
+                store.list("student1").stream().map(app.storage.GeneratedCaseStore.Saved::caseId).toList());
+        assertFalse(store.save("../x", c, java.time.LocalDateTime.now()));
+        assertTrue(store.list("../student1").isEmpty());
+        assertFalse(store.delete("student1", "../student1/" + c.id()));
+    }
 }

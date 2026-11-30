@@ -33,6 +33,12 @@ public class HomePanel extends JPanel implements Reloadable {
     private java.util.function.Consumer<Attempt> onOpen = a -> { };
     private final DefaultListModel<Attempt> historyModel = new DefaultListModel<>();
     private final JList<Attempt> historyList = new JList<>(historyModel);
+    /** '내가 만든 AI 환자' 목록 (D40): 줄마다 실습 시작 버튼과 지우기 버튼 */
+    private final JPanel savedRows = new JPanel(new GridLayout(0, 1, 0, 4));
+    /** 지우기 확인 대화상자 (테스트에서 바꿀 수 있게 함수로 둔다) */
+    private java.util.function.Predicate<String> confirmDelete = m -> javax.swing.JOptionPane.showConfirmDialog(
+            this, m, "AI 환자 지우기", javax.swing.JOptionPane.YES_NO_OPTION,
+            javax.swing.JOptionPane.WARNING_MESSAGE) == javax.swing.JOptionPane.YES_OPTION;
 
     /** onChanged: 화면 이동 후 MainFrame을 갱신하는 콜백. */
     public HomePanel(HomeController controller, Runnable onChanged) {
@@ -46,7 +52,11 @@ public class HomePanel extends JPanel implements Reloadable {
         this.controller = controller;
         this.onChanged = onChanged;
         setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
-        add(buildStartArea(), BorderLayout.NORTH);
+        JPanel top = new JPanel(new BorderLayout(12, 12));
+        top.setOpaque(false);
+        top.add(buildStartArea(), BorderLayout.NORTH);
+        top.add(buildSavedArea(), BorderLayout.CENTER);
+        add(top, BorderLayout.NORTH);
         add(buildRecordArea(), BorderLayout.CENTER);
         add(messageLabel, BorderLayout.SOUTH);
         messageLabel.setForeground(new Color(0xB91C1C));
@@ -112,6 +122,57 @@ public class HomePanel extends JPanel implements Reloadable {
         aiReason.setText(controller.aiGenerationAvailable() ? " " : controller.aiGenerationReason());
     }
 
+    /** '내가 만든 AI 환자' 영역: 최근 것이 위. 누르면 그 환자로 새 실습, 지우기는 확인 뒤 파일만 지운다. */
+    private JPanel buildSavedArea() {
+        JPanel area = new JPanel(new BorderLayout(6, 6));
+        area.setBorder(BorderFactory.createTitledBorder("내가 만든 AI 환자"));
+        savedRows.setOpaque(false);
+        area.add(savedRows, BorderLayout.CENTER);
+        JLabel hint = new JLabel("AI로 만든 환자는 여기에 저장됩니다. 누르면 그 환자로 새 실습을 시작합니다. 다른 사용자에게는 보이지 않습니다.");
+        hint.setForeground(Theme.MUTED);
+        area.add(hint, BorderLayout.SOUTH);
+        refreshSaved();
+        return area;
+    }
+
+    /** 지우기 확인 방식을 바꾼다 (테스트용). */
+    void setConfirmDelete(java.util.function.Predicate<String> confirm) { this.confirmDelete = confirm; }
+
+    /** 저장한 AI 환자 목록을 다시 그린다. */
+    public void refreshSaved() {
+        savedRows.removeAll();
+        var list = controller.savedCases();
+        if (list.isEmpty()) {
+            JLabel empty = new JLabel(HomeController.EMPTY_SAVED);
+            empty.setForeground(Theme.MUTED);
+            savedRows.add(empty);
+        }
+        for (var s : list) {
+            JPanel row = new JPanel(new BorderLayout(6, 0));
+            row.setOpaque(false);
+            JButton open = new JButton(HomeController.savedLine(s) + "   ›");
+            open.setName("savedOpen:" + s.caseId());
+            open.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+            open.addActionListener(e -> {
+                String error = controller.startSaved(s.caseId());
+                messageLabel.setText(error == null ? " " : error);
+                onChanged.run();
+            });
+            JButton del = new JButton("지우기");
+            del.setName("savedDelete:" + s.caseId());
+            del.addActionListener(e -> {
+                if (!confirmDelete.test(HomeController.deleteConfirmText(s))) return;
+                messageLabel.setText(controller.deleteSaved(s.caseId()) ? " " : "지우지 못했습니다: " + s.caseId());
+                refreshSaved();
+            });
+            row.add(open, BorderLayout.CENTER);
+            row.add(del, BorderLayout.EAST);
+            savedRows.add(row);
+        }
+        savedRows.revalidate();
+        savedRows.repaint();
+    }
+
     /** 기록을 눌렀을 때 할 일을 정한다 (결과 화면 열기). */
     public void setOnOpen(java.util.function.Consumer<Attempt> onOpen) { this.onOpen = onOpen; }
 
@@ -146,6 +207,9 @@ public class HomePanel extends JPanel implements Reloadable {
     public void reload() {
         refreshAiButton();
         refreshRecords();
+        refreshSaved();
+        String notice = controller.takeHomeNotice();
+        if (notice != null) messageLabel.setText(notice);
     }
 
     /** 로그인한 사용자의 저장 기록으로 평가지표와 목록을 갱신한다. 로그인 전이면 안내만 둔다. */

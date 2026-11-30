@@ -106,8 +106,9 @@ public class MainFrame extends JFrame {
 
     /** 작성 중인 기록이 있으면 확인을 받는다. 계속해도 되면 true. */
     private boolean okToLeave(String action) {
+        String saved = state.savedCaseInPractice() ? "\n" + AppState.SAVED_CASE_NOTICE : "";
         return !hasUnsavedWork() || confirmLeave.test("제출하지 않은 기록이 있습니다. " + action
-                + " 작성한 관찰·투약·SBAR 기록이 저장되지 않고 사라집니다. 계속할까요?");
+                + " 작성한 관찰·투약·SBAR 기록이 저장되지 않고 사라집니다." + saved + "\n계속할까요?");
     }
 
     /** 화면 패널을 등록한다. 같은 화면을 다시 등록하면 교체한다. */
