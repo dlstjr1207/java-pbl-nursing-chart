@@ -26,7 +26,8 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 
 /**
- * 활력징후·관찰 화면 (S3). 위쪽에 추이 차트·상황 브리핑·시각순 관찰 목록, 아래쪽에 관찰 입력 양식을 둔다.
+ * 활력징후·관찰 화면 (S3). 위쪽에 추이 차트와 시각순 관찰 목록, 아래쪽에 원자료 메모(왼쪽)와 입력(오른쪽: 정신상태 평가 + 관찰 입력)을
+ * 나란히 둔다 (데모데이 피드백: 메모를 보면서 입력). 메모는 스크롤 칸이라 길어도 입력 칸을 밀지 않는다.
  * 검증과 저장은 ObservationController가 맡고, 이 클래스는 입력값을 모아 전달하고 결과를 보여 준다.
  */
 public class ObservationPanel extends JPanel implements Reloadable {
@@ -59,9 +60,9 @@ public class ObservationPanel extends JPanel implements Reloadable {
     private final javax.swing.JTextArea perceptionField = mseArea();
     private final javax.swing.JTextArea orientationField = mseArea();
 
-    /** 정신상태 평가 글칸: 3줄, 낱말 단위 줄바꿈. Tab은 다음 칸으로 간다 */
+    /** 정신상태 평가 글칸: 처음 2줄(메모 옆 입력 열이 노트북 화면 높이 안에 들게), 글이 길면 줄바꿈되며 늘어난다. Tab은 다음 칸으로 간다 */
     private static javax.swing.JTextArea mseArea() {
-        javax.swing.JTextArea a = new javax.swing.JTextArea(3, 24);
+        javax.swing.JTextArea a = new javax.swing.JTextArea(2, 24);
         a.setLineWrap(true);
         a.setWrapStyleWord(true);
         a.setFocusTraversalKeys(java.awt.KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS, null);
@@ -81,12 +82,18 @@ public class ObservationPanel extends JPanel implements Reloadable {
         this.state = state;
         this.controller = new ObservationController(state);
         setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
-        add(buildBriefing(), BorderLayout.NORTH);
-        add(buildTop(), BorderLayout.CENTER);
-        JPanel south = new JPanel(new BorderLayout(0, 6));
-        south.add(buildMentalStatus(), BorderLayout.NORTH);
-        south.add(buildForm(onNavigate), BorderLayout.CENTER);
-        add(south, BorderLayout.SOUTH);
+        add(buildTop(), BorderLayout.NORTH);
+        // 메모(왼쪽)와 입력(오른쪽)을 같은 너비로 나란히 (GridLayout 1행 2열)
+        JPanel work = new JPanel(new GridLayout(1, 2, 12, 0));
+        work.setName("memoAndInput");
+        work.setOpaque(false);
+        work.add(buildBriefing());
+        inputColumn = new JPanel(new BorderLayout(0, 6));
+        inputColumn.setOpaque(false);
+        inputColumn.add(buildMentalStatus(), BorderLayout.NORTH);
+        inputColumn.add(buildForm(onNavigate), BorderLayout.CENTER);
+        work.add(inputColumn);
+        add(work, BorderLayout.CENTER);
         metricBox.addActionListener(e -> refreshChart());
         // 차트 항목을 한글 이름으로 보여 준다 (모양만)
         metricBox.setRenderer(new javax.swing.DefaultListCellRenderer() {
@@ -98,6 +105,12 @@ public class ObservationPanel extends JPanel implements Reloadable {
         reload();
     }
 
+    /** 입력 열(정신상태 평가 + 관찰 입력). 메모 칸 높이를 이 열에 맞춘다 */
+    private JPanel inputColumn;
+    /** 원자료 메모 스크롤 칸 */
+    private JScrollPane briefingScroll;
+
+    /** 원자료 메모 카드: 글은 스크롤 칸 안에 두어, 메모가 길어도 오른쪽 입력 열의 높이를 넘지 않는다 */
     private JPanel buildBriefing() {
         JPanel card = Theme.cardPanel(RawNotesView.NOTES_TITLE, new BorderLayout());
         briefingCard = card;
@@ -107,12 +120,16 @@ public class ObservationPanel extends JPanel implements Reloadable {
         briefing.setWrapStyleWord(true);
         briefing.setOpaque(false);
         briefing.setFont(Theme.font(java.awt.Font.PLAIN, 15f));
-        card.add(briefing, BorderLayout.CENTER);
-        JPanel wrap = new JPanel(new BorderLayout());
-        wrap.setOpaque(false);
-        wrap.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
-        wrap.add(card, BorderLayout.CENTER);
-        return wrap;
+        briefingScroll = new JScrollPane(briefing, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        briefingScroll.setName("rawNotesScroll");
+        briefingScroll.setBorder(BorderFactory.createEmptyBorder());
+        briefingScroll.setOpaque(false);
+        briefingScroll.getViewport().setOpaque(false);
+        briefingScroll.getVerticalScrollBar().setUnitIncrement(16);
+        // 선호 높이를 작게 두어 이 행의 높이는 입력 열이 정한다 (GridLayout은 두 칸 중 큰 선호 높이를 쓴다)
+        briefingScroll.setPreferredSize(new java.awt.Dimension(200, 120));
+        card.add(briefingScroll, BorderLayout.CENTER);
+        return card;
     }
 
     private JPanel buildTop() {
@@ -126,7 +143,20 @@ public class ObservationPanel extends JPanel implements Reloadable {
         logPanel.setOpaque(false);
         JPanel logCard = new JPanel(new BorderLayout());
         logCard.setBorder(BorderFactory.createTitledBorder("관찰 기록 (날짜·시간 | 내용 | 서명)"));
-        logCard.add(logPanel, BorderLayout.NORTH);
+        // 기록이 많아져도 그래프 옆 높이를 넘지 않게 스크롤 칸에 둔다 (아래 메모·입력이 밀리지 않게)
+        JPanel logTop = new JPanel(new BorderLayout());
+        logTop.setOpaque(false);
+        logTop.add(logPanel, BorderLayout.NORTH);
+        Theme.WidthTrackingPanel logView = new Theme.WidthTrackingPanel(logTop);
+        logView.setOpaque(false);
+        JScrollPane logScroll = new JScrollPane(logView, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        logScroll.setName("logScroll");
+        logScroll.setBorder(BorderFactory.createEmptyBorder());
+        logScroll.setOpaque(false);
+        logScroll.getViewport().setOpaque(false);
+        logScroll.getVerticalScrollBar().setUnitIncrement(16);
+        logScroll.setPreferredSize(new java.awt.Dimension(200, chart.getPreferredSize().height));
+        logCard.add(logScroll, BorderLayout.CENTER);
         top.add(left);
         top.add(logCard);
         return top;
@@ -207,8 +237,11 @@ public class ObservationPanel extends JPanel implements Reloadable {
     private JPanel formPanel;
 
     private JPanel buildForm(Consumer<Screen> onNavigate) {
-        JPanel form = new JPanel(new GridLayout(0, 1, 2, 2));
+        // 한 줄짜리 칸들(위)·서술(가운데)·활력징후와 버튼(아래). 반쪽 너비에서도 잘리지 않게 활력징후는 3열 격자로 둔다
+        JPanel form = new JPanel(new BorderLayout(0, 4));
         formPanel = form;
+        JPanel lines = new JPanel(new GridLayout(0, 1, 2, 2));
+        JPanel bottom = new JPanel(new BorderLayout(0, 4));
         form.setBorder(BorderFactory.createTitledBorder("관찰 입력"));
 
         JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -221,7 +254,7 @@ public class ObservationPanel extends JPanel implements Reloadable {
             shiftGroup.add(b);
             row1.add(b);
         }
-        form.add(row1);
+        lines.add(row1);
 
         JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT));
         row2.add(new JLabel("태그"));
@@ -230,32 +263,38 @@ public class ObservationPanel extends JPanel implements Reloadable {
             tagBoxes.add(box);
             row2.add(box);
         }
-        form.add(row2);
+        lines.add(row2);
+
+        JPanel row4 = new JPanel(new BorderLayout(6, 0));
+        row4.add(new JLabel("처치(선택)"), BorderLayout.WEST);
+        row4.add(interventionField, BorderLayout.CENTER);
+        lines.add(row4);
+        form.add(lines, BorderLayout.NORTH);
 
         JPanel row3 = new JPanel(new BorderLayout());
         row3.add(new JLabel("서술 "), BorderLayout.WEST);
         row3.add(new JScrollPane(narrativeArea), BorderLayout.CENTER);
-        form.add(row3);
+        form.add(row3, BorderLayout.CENTER);
 
-        JPanel row4 = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        row4.add(new JLabel("처치(선택)"));
-        row4.add(interventionField);
-        form.add(row4);
-
-        JPanel row5 = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        row5.add(new JLabel("활력징후(선택)"));
+        JPanel row5 = new JPanel(new BorderLayout(6, 2));
+        row5.add(new JLabel("활력징후(선택)"), BorderLayout.NORTH);
+        JPanel vitalsGrid = new JPanel(new GridLayout(0, 3, 8, 4));
         for (Metric m : Metric.values()) {
             JTextField f = new JTextField(4);
             vitalFields.put(m, f);
-            row5.add(new JLabel(m.label()));
-            row5.add(f);
+            JPanel cell = new JPanel(new BorderLayout(4, 0));
+            cell.add(new JLabel(m.label()), BorderLayout.WEST);
+            cell.add(f, BorderLayout.CENTER);
+            vitalsGrid.add(cell);
         }
-        form.add(row5);
+        row5.add(vitalsGrid, BorderLayout.CENTER);
+        bottom.add(row5, BorderLayout.NORTH);
 
         errorLabel.setForeground(new Color(0xC62828));
-        form.add(errorLabel);
+        bottom.add(errorLabel, BorderLayout.CENTER);
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        // 반쪽 너비에서도 버튼 4개가 잘리지 않게 같은 폭 한 줄 격자
+        JPanel buttons = new JPanel(new GridLayout(1, 0, 6, 0));
         JButton save = new JButton("관찰 기록 저장");
         save.addActionListener(e -> save());
         buttons.add(save);
@@ -264,7 +303,8 @@ public class ObservationPanel extends JPanel implements Reloadable {
             b.addActionListener(e -> onNavigate.accept(s));
             buttons.add(b);
         }
-        form.add(buttons);
+        bottom.add(buttons, BorderLayout.SOUTH);
+        form.add(bottom, BorderLayout.SOUTH);
         return form;
     }
 
@@ -306,6 +346,7 @@ public class ObservationPanel extends JPanel implements Reloadable {
     public void reload() {
         PatientCase c = state.currentCase();
         briefing.setText(RawNotesView.text(c));
+        briefing.setCaretPosition(0);
         if (briefingCard != null) briefingCard.setBorder(Theme.card(RawNotesView.title(c)));
         errorLabel.setText(" ");
         if (formPanel != null) formPanel.setVisible(!state.isReviewing()); // 읽기 전용: 제출한 관찰만 보인다
@@ -330,7 +371,7 @@ public class ObservationPanel extends JPanel implements Reloadable {
     private void refreshChart() {
         Metric m = (Metric) metricBox.getSelectedItem();
         if (m == null) m = Metric.values()[0];
-        chart.setData(m.label(), controller.chartPoints(m), m.axisMin(), m.axisMax(), m.tick());
+        chart.setData(m.label(), m.unit(), controller.chartPoints(m), m.axisMin(), m.axisMax(), m.tick());
     }
 
     /** 표 한 줄: 날짜·시간(왼쪽, 고정 폭) | 내용(가운데) | 서명(오른쪽, 고정 폭) */
