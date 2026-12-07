@@ -64,15 +64,23 @@ class DemoFeedbackUiTest {
         assertEquals("10:00 · 맥박 · 88회/분 · 기존 기록", chart.tooltipAt(pos[0][0], pos[1][0]));
         assertEquals("10:30 · 맥박 · 76회/분 · 학생 기록", chart.tooltipAt(pos[0][1] + 3, pos[1][1] - 3));
         assertNull(chart.tooltipAt(pos[0][0] + 40, pos[1][0] + 40));
-        // MouseMotionListener로 실제 툴팁 글이 바뀐다
-        chart.mouseMoved(new MouseEvent(chart, MouseEvent.MOUSE_MOVED, 0, 0, pos[0][1], pos[1][1], 0, false));
-        assertEquals("10:30 · 맥박 · 76회/분 · 학생 기록", chart.getToolTipText());
+        // ToolTipManager가 묻는 getToolTipText(MouseEvent): 점 위면 글, 점 밖이면 null
+        MouseEvent onPoint = new MouseEvent(chart, MouseEvent.MOUSE_MOVED, 0, 0, pos[0][1], pos[1][1], 0, false);
+        MouseEvent offPoint = new MouseEvent(chart, MouseEvent.MOUSE_MOVED, 0, 0, pos[0][0] + 40, pos[1][0] + 40, 0, false);
+        assertEquals("10:30 · 맥박 · 76회/분 · 학생 기록", chart.getToolTipText(onPoint));
+        assertEquals(new java.awt.Point(pos[0][1] + 10, pos[1][1] + 10), chart.getToolTipLocation(onPoint));
+        assertNull(chart.getToolTipText(offPoint));
+        assertNull(chart.getToolTipLocation(offPoint));
+        // 점 밖으로 나갔다 들어와도, 데이터를 바꿔도 ToolTipManager 등록이 풀리지 않는다
+        chart.mouseMoved(onPoint);
+        chart.mouseMoved(offPoint);
         chart.mouseExited(new MouseEvent(chart, MouseEvent.MOUSE_EXITED, 0, 0, -1, -1, 0, false));
-        assertNull(chart.getToolTipText());
+        assertTrue(List.of(chart.getMouseListeners()).contains(javax.swing.ToolTipManager.sharedInstance()));
         assertEquals("℃", Metric.TEMPERATURE.unit());
         chart.setData(Metric.TEMPERATURE.label(), Metric.TEMPERATURE.unit(), List.of(new ChartPoint("09:00", 36.8, true)), 35, 40, 1);
         int[][] p2 = chart.pointPositions();
         assertEquals("09:00 · 체온 · 36.8℃ · 기존 기록", chart.tooltipAt(p2[0][0], p2[1][0]));
+        assertTrue(List.of(chart.getMouseListeners()).contains(javax.swing.ToolTipManager.sharedInstance()));
     }
 
     @Test

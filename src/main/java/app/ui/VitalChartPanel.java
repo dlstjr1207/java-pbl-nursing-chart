@@ -8,6 +8,7 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.MouseEvent;
@@ -16,6 +17,7 @@ import java.awt.event.MouseMotionListener;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JPanel;
+import javax.swing.ToolTipManager;
 
 /**
  * 활력징후 추이 차트. 새 라이브러리 없이 Graphics2D로 선과 점을 직접 그린다.
@@ -48,6 +50,9 @@ public class VitalChartPanel extends JPanel implements MouseListener, MouseMotio
         setBackground(Color.WHITE);
         addMouseListener(this);
         addMouseMotionListener(this);
+        // 툴팁 글은 getToolTipText(MouseEvent)가 마우스 위치마다 정한다. setToolTipText(null)로
+        // 등록이 풀렸다 걸리면 실제 창에서 툴팁이 안 뜨므로, 처음에 한 번만 등록해 둔다.
+        ToolTipManager.sharedInstance().registerComponent(this);
     }
 
     /** 그릴 점과 제목을 바꾸고 다시 그린다. 세로축은 값에 맞춰 자동으로 잡는다. */
@@ -72,7 +77,6 @@ public class VitalChartPanel extends JPanel implements MouseListener, MouseMotio
         this.axisMax = axisMax;
         this.tick = tick;
         this.hover = -1;
-        setToolTipText(null);
         repaint();
     }
 
@@ -182,14 +186,28 @@ public class VitalChartPanel extends JPanel implements MouseListener, MouseMotio
         return i < 0 ? null : tooltipFor(i);
     }
 
-    // ---- 마우스: 점 위에 올리면 툴팁과 강조 테두리 ----
+    /** 마우스 위치의 점이면 그 점의 툴팁 글, 아니면 null (null이면 ToolTipManager가 툴팁을 숨긴다) */
+    @Override
+    public String getToolTipText(MouseEvent e) {
+        return tooltipAt(e.getX(), e.getY());
+    }
+
+    /** 툴팁을 마우스가 올라간 점의 오른쪽 아래 옆에 띄운다 (점이 아니면 기본 위치) */
+    @Override
+    public Point getToolTipLocation(MouseEvent e) {
+        int i = pointAt(e.getX(), e.getY());
+        if (i < 0) return null;
+        int[][] pos = pointPositions();
+        return new Point(pos[0][i] + 10, pos[1][i] + 10);
+    }
+
+    // ---- 마우스: 점 위에 올리면 강조 테두리 (툴팁 글은 getToolTipText가 정한다) ----
 
     @Override
     public void mouseMoved(MouseEvent e) {
         int i = pointAt(e.getX(), e.getY());
         if (i != hover) {
             hover = i;
-            setToolTipText(i < 0 ? null : tooltipFor(i));
             repaint();
         }
     }
@@ -198,7 +216,6 @@ public class VitalChartPanel extends JPanel implements MouseListener, MouseMotio
     public void mouseExited(MouseEvent e) {
         if (hover >= 0) {
             hover = -1;
-            setToolTipText(null);
             repaint();
         }
     }
